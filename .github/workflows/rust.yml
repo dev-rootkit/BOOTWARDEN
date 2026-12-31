@@ -10,6 +10,12 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo build
+      - run: cargo test
+      - name: Check host policy output
+        run: |
+          rc=0; target/debug/bootwarden policy > policy.json || rc=$?
+          test "$rc" = 0 || test "$rc" = 2
+          jq -e '.component == "BW-POL" and (.checks | length == 5)' policy.json
       - name: Check CLI outcomes
         shell: bash
         run: |

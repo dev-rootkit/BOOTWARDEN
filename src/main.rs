@@ -1,4 +1,6 @@
 //! Offline comparison of stable, read-only ESP copies.
+mod policy;
+
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -13,6 +15,8 @@ use walkdir::WalkDir;
 
 #[derive(Parser)]
 enum Cli {
+    /// Report read-only Linux policy observations for the running host.
+    Policy,
     /// Print a candidate inventory to stdout. Never approves a baseline.
     Inventory {
         #[arg(long)]
@@ -145,6 +149,7 @@ fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
+        Cli::Policy => Ok(policy::report()),
         Cli::Inventory { root, id } => {
             if id.trim().is_empty() { return Err("empty inventory ID".into()); }
             let (index, errors) = collect(&root);

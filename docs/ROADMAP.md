@@ -21,4 +21,4 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **Phase 2 restore** — Debian 13 on QEMU booted after restoration. The operator’s two console photos showed the same eight EFI paths and visually matching SHA-256 values (four pairs). Both /dev/tpm0 and /dev/tpmrm0 were visible. This records a visual comparison only. No TPM state continuity, Secure Boot policy or file authenticity was established.
 
-- **Phase 3 / BW-ESP** — Operator confirmed the release build and initial guestfish comparison on Kali. Baseline vs restored reported complete coverage and eight MATCH results. The [controlled change check](../lab/README.md#verify-change-detection) is available pending a run against the lab images.
+- **Phase 3 / BW-ESP** — Operator confirmed the release build and initial guestfish comparison on Kali. Baseline vs restored reported complete coverage and eight MATCH results. The operator also confirmed the expected [controlled change results](../lab/README.md#verify-change-detection) on an exported copy. Six matched, one changed, one was missing and one was added. Incomplete coverage remains a separate validation case.

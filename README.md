@@ -33,7 +33,7 @@ Four tests cover matching files, a one-byte change, a simulated permission error
 
 [Detection matrix](docs/DETECTION_MATRIX.md) · [Case studies and sources](docs/research/README.md)
 
-The first target is offline EFI System Partition (ESP) comparison against a separately verified manifest. Linux policy evidence comes next. Firmware and memory checks remain research questions.
+The first target is offline EFI System Partition (ESP) comparison against a separately verified manifest. Run [bootwarden policy](docs/POLICY.md) for read-only observations from the running Linux system. Firmware and memory checks remain research questions.
 
 ## Planned modes
 
