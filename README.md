@@ -77,21 +77,19 @@ Technology	Purpose
 🚀 GitHub Actions	CI/CD
 🐉 Kali Linux	Physical test bench
 🏗️ Architecture
-
-┌─────────────────────────────────────────────────────────────┐
-│                        BootWarden                            │
-├─────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │
-│  │  Pre-boot    │  │  Post-boot   │  │   Report     │       │
-│  │  UEFI App    │  │  Userspace   │  │   Engine     │       │
-│  │  (C/EDK II)  │  │  (Rust CLI)  │  │  (JSON/HTML) │       │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘       │
-│         │                 │                 │               │
-│  ┌──────▼─────────────────▼─────────────────▼───────┐       │
-│  │              Core Integrity Engine               │       │
-│  │  ESP · GRUB · Kernel · Boot Services · MOK/dbx  │       │
-│  │  Secure Boot State · SPI Flash · LogoFAIL        │       │
-│  └──────────────────────────────────────────────────┘       │
-└─────────────────────────────────────────────────────────────┘
+flowchart TD
+    A[BootWarden] --> B[Pre-boot UEFI App]
+    A --> C[Post-boot Userspace]
+    A --> D[Report Engine]
+    B --> E[Core Integrity Engine]
+    C --> E
+    E --> F[ESP]
+    E --> G[GRUB]
+    E --> H[Kernel]
+    E --> I[Boot Services]
+    E --> J[MOK / dbx]
+    E --> K[Secure Boot State]
+    E --> L[SPI Flash]
+    E --> M[LogoFAIL]
 🚧 Status
 Active development. Checks are based on publicly documented bootkit techniques. BootWarden does not replace full EDR/XDR solutions — it supplements them at a layer they often do not cover.
