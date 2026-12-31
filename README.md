@@ -2,7 +2,6 @@
 
 **Chain-of-trust integrity checker for Linux/Windows boot chains — detects UEFI bootkits and firmware implants.**
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![C](https://img.shields.io/badge/C-00599C?logo=c&logoColor=white)](https://en.wikipedia.org/wiki/C_(programming_language))
 [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -17,7 +16,6 @@
 [![Kali Linux](https://img.shields.io/badge/Kali_Linux-557C94?logo=kali-linux&logoColor=white)](https://www.kali.org/)
 [![Platform](https://img.shields.io/badge/platform-UEFI%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)]()
 [![Status](https://img.shields.io/badge/status-active%20development-yellow.svg)]()
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)]()
 
 ---
 
