@@ -66,17 +66,35 @@ fn inventory(mut data: &[u8], details: bool) -> Result<Value, &'static str> {
     Ok(result)
 }
 
-fn read_store(name: &str, guid: &str, details: bool) -> Value {
-    let mut path = format!("/sys/firmware/efi/efivars/{name}-{guid}");
-    let mut prefix = 4;
-    if name == "MokListRT" {
-        let table = "/sys/firmware/efi/mok-variables/MokListRT";
-        if std::path::Path::new(table).is_file() {
-            path = table.to_owned();
-            prefix = 0;
-        }
+fn directory_state(path: &str) -> &'static str {
+    match fs::read_dir(path) {
+        Ok(mut entries) => match entries.next() {
+            Some(Ok(_)) => "NONEMPTY",
+            Some(Err(_)) => "UNKNOWN",
+            None => "EMPTY",
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => "NOT_VISIBLE",
+        Err(e) if e.kind() == ErrorKind::PermissionDenied => "DENIED",
+        Err(_) => "UNKNOWN",
     }
-    let bytes = match fs::read(&path) {
+}
+
+fn read_store(name: &str, guid: &str, details: bool) -> Value {
+    let path = format!("/sys/firmware/efi/efivars/{name}-{guid}");
+    if name != "MokListRT" {
+        return read_path(&path, 4, details);
+    }
+    let table = read_path("/sys/firmware/efi/mok-variables/MokListRT", 0, details);
+    if table["state"] == "READ" || table["state"] == "EMPTY" {
+        return table;
+    }
+    let mut fallback = read_path(&path, 4, details);
+    fallback["table_attempt"] = table;
+    fallback
+}
+
+fn read_path(path: &str, prefix: usize, details: bool) -> Value {
+    let bytes = match fs::read(path) {
         Ok(data) => data,
         Err(e) => {
             let state = match e.kind() {
@@ -94,7 +112,25 @@ fn read_store(name: &str, guid: &str, details: bool) -> Value {
     result
 }
 
-pub fn report(details: bool) -> (u8, Value) {
+fn summary(stores: &Value) -> Value {
+    let mut states = json!({});
+    let mut readable = 0;
+    for (name, entry) in stores.as_object().unwrap() {
+        states[name.as_str()] = entry["state"].clone();
+        if entry["state"] == "READ" || entry["state"] == "EMPTY" {
+            readable += 1;
+        }
+    }
+    json!({
+        "readable": readable,
+        "states": states,
+        "mok_table": stores["MokListRT"]["table_attempt"]["state"]
+            .as_str().unwrap_or_else(|| stores["MokListRT"]["state"].as_str().unwrap_or("UNKNOWN")),
+        "dbx_entries": stores["dbx"]["entries"],
+    })
+}
+
+pub fn report(details: bool, brief: bool) -> (u8, Value) {
     let mut stores = json!({});
     let mut incomplete = false;
     for (name, guid) in [
@@ -105,18 +141,40 @@ pub fn report(details: bool) -> (u8, Value) {
         incomplete |= store["state"] != "READ" && store["state"] != "EMPTY";
         stores[name] = store;
     }
-    let report = json!({
+    let mut report = json!({
         "schema": 1, "component": "BW-TRUST", "scope": "visible-runtime-stores",
         "collected_unix": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs(),
         "coverage": if incomplete { "incomplete" } else { "complete" },
-        "stores": stores
+        "interfaces": {
+            "efivars": directory_state("/sys/firmware/efi/efivars"),
+            "mok_variables": directory_state("/sys/firmware/efi/mok-variables")
+        }
     });
+    if brief {
+        report["summary"] = summary(&stores);
+    } else {
+        report["stores"] = stores;
+    }
     (if incomplete { 2 } else { 0 }, report)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unavailable_is_not_empty() {
+        let stores = json!({
+            "PK": {"state":"NOT_VISIBLE"},
+            "MokListRT": {"state":"NOT_VISIBLE","table_attempt":{"state":"DENIED"}},
+            "KEK": {"state":"EMPTY"},
+            "dbx": {"state":"READ","entries":{"sha256":222}}
+        });
+        let result = summary(&stores);
+        assert_eq!(result["readable"], 2);
+        assert_eq!(result["mok_table"], "DENIED");
+        assert_eq!(result["dbx_entries"]["sha256"], 222);
+    }
 
     fn list(kind: [u8; 16], payload: &[u8]) -> Vec<u8> {
         let mut bytes = kind.to_vec();

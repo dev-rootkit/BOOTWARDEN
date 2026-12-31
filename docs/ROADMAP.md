@@ -25,4 +25,4 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **BW-POL** — Initial Linux host run returned five readable observations. Optional hardened profile added for configuration comparison. The operator confirmed four deviations and zero unknown rules on the lab host. This describes the selected configuration profile only.
 
-- **BW-TRUST** — Read-only runtime store inventory added. Linux validation pending.
+- **BW-TRUST** — Kali build and partial inventory confirmed. One dbx payload parsed with 222 SHA-256 entries. PK, KEK, db and MokListRT were not visible. No conclusions about revocation freshness or enrollment history. Directory diagnostics and compact output pending validation.

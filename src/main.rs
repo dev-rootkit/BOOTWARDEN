@@ -21,6 +21,9 @@ enum Cli {
         /// Include SHA-256 fingerprints of individual X.509 entries.
         #[arg(long)]
         details: bool,
+        /// Show source availability and dbx counts without fingerprints.
+        #[arg(long, conflicts_with = "details")]
+        summary: bool,
     },
     /// Report read-only Linux policy observations for the running host.
     Policy {
@@ -160,7 +163,7 @@ fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
-        Cli::Trust { details } => Ok(trust::report(details)),
+        Cli::Trust { details, summary } => Ok(trust::report(details, summary)),
         Cli::Policy { profile } => Ok(policy::report(profile)),
         Cli::Inventory { root, id } => {
             if id.trim().is_empty() { return Err("empty inventory ID".into()); }

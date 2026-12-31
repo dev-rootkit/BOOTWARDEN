@@ -3,6 +3,7 @@
 ```sh
 cargo build --release
 ./target/release/bootwarden trust
+./target/release/bootwarden trust --summary
 ./target/release/bootwarden trust --details
 ```
 
@@ -23,3 +24,9 @@ The efivarfs reader skips the four attribute bytes. For MokListRT the Linux MOK 
 The payload digest covers the entire exposed list in original order. Counts refer to entries, including duplicates. The optional X.509 fingerprints cover the bytes after the owner GUID. Type labels come from EFI signature type identifiers. This is not DER validation, chain verification, an assessment of effective trust or a check that revocations are current.
 
 References: [UEFI signature databases](https://uefi.org/specs/UEFI/2.10_A/32_Secure_Boot_and_Driver_Signing.html), [Linux efivarfs](https://docs.kernel.org/filesystems/efivarfs.html).
+
+## Diagnosing partial coverage
+
+The interfaces object reports whether each directory could be listed and whether at least one entry was visible. NONEMPTY is not a mount or completeness check. A readable dbx establishes that at least one EFI variable was available during collection. NOT_VISIBLE for a different variable cannot establish that it was deleted.
+
+Use --summary to show the count of parsed stores (including EMPTY), individual states and dbx counts. A null dbx count means unavailable. The mok_table field reports the first table read. If that read fails or cannot be parsed, the normal report preserves table_attempt beside the fallback result. Directory availability never overrides a failed read. Summary and details are mutually exclusive.
