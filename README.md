@@ -11,8 +11,6 @@
 [![OVMF](https://img.shields.io/badge/OVMF-4B8BBE?logo=uefi&logoColor=white)](https://github.com/tianocore/edk2)
 [![swtpm](https://img.shields.io/badge/swtpm-6A5ACD?logo=trusted&logoColor=white)](https://github.com/stefanberger/swtpm)
 [![GDB](https://img.shields.io/badge/GDB-A42E2B?logo=gnu&logoColor=white)](https://www.gnu.org/software/gdb/)
-[![Ghidra](https://img.shields.io/badge/Ghidra-FF6B6B?logo=nsa&logoColor=white)](https://ghidra-sre.org/)
-[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=github-actions&logoColor=white)](https://github.com/features/actions)
 [![Kali Linux](https://img.shields.io/badge/Kali_Linux-557C94?logo=kali-linux&logoColor=white)](https://www.kali.org/)
 [![Platform](https://img.shields.io/badge/platform-Linux-lightgrey.svg)]()
 [![Status](https://img.shields.io/badge/status-active%20development-yellow.svg)]()
