@@ -67,8 +67,11 @@ fn replay(bytes: &[u8]) -> Result<[Register; 2], &'static str> {
     }
     let vendor = spec.take(1)?[0] as usize;
     spec.take(vendor)?;
-    if !spec.0.is_empty() || sizes.get(&SHA256) != Some(&32) {
-        return Err("unexpected Spec ID data or missing SHA-256 bank");
+    if !spec.0.is_empty() {
+        return Err("unexpected trailing data in Spec ID");
+    }
+    if sizes.get(&SHA256) != Some(&32) {
+        return Err("log does not declare a 32-byte SHA-256 bank");
     }
 
     let mut registers = [Register::default(), Register::default()];
@@ -114,6 +117,9 @@ fn replay(bytes: &[u8]) -> Result<[Register; 2], &'static str> {
 fn load(input: impl Read) -> Result<[Register; 2], String> {
     let mut data = Vec::new();
     input.take(LIMIT + 1).read_to_end(&mut data).map_err(|e| e.to_string())?;
+    if data.is_empty() {
+        return Err("empty event log input; check the source or pipe".into());
+    }
     if data.len() as u64 > LIMIT {
         return Err("event log exceeds 32 MiB".into());
     }
@@ -130,6 +136,27 @@ fn read_pcr(index: u8) -> Result<String, String> {
     Ok(hex.to_ascii_lowercase())
 }
 
+fn availability(path: &str) -> &'static str {
+    match fs::metadata(path) {
+        Ok(_) => "VISIBLE",
+        Err(e) if e.kind() == io::ErrorKind::NotFound => "NOT_VISIBLE",
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => "DENIED",
+        Err(_) => "UNKNOWN",
+    }
+}
+
+fn diagnostics() -> Value {
+    let version = fs::read_to_string("/sys/class/tpm/tpm0/tpm_version_major")
+        .ok().and_then(|v| v.trim().parse::<u8>().ok());
+    json!({
+        "tpm0": availability("/sys/class/tpm/tpm0"),
+        "tpm_version": version,
+        "sha256_bank": availability("/sys/class/tpm/tpm0/pcr-sha256"),
+        "securityfs_tpm0": availability("/sys/kernel/security/tpm0"),
+        "log_path": availability(LOG),
+    })
+}
+
 pub fn report(log_stdin: bool) -> (u8, Value) {
     let replayed = if log_stdin {
         load(io::stdin().lock())
@@ -140,15 +167,17 @@ pub fn report(log_stdin: bool) -> (u8, Value) {
     let mut checks = Vec::new();
     for (pos, index) in [4u8, 7].into_iter().enumerate() {
         let observed = read_pcr(index);
-        let mut check = json!({"pcr": index, "verdict": "UNKNOWN"});
+        let mut check = json!({"pcr": index, "verdict": "UNKNOWN", "pcr_read": observed.is_ok()});
         if let Err(e) = &observed {
             check["read_error"] = json!(e);
         }
         if let Ok(regs) = &replayed {
             let reg = &regs[pos];
             check["extensions"] = json!(reg.count);
-            if reg.count == 0 || reg.gap {
-                check["reason"] = json!("missing SHA-256 measurements");
+            if reg.gap {
+                check["reason"] = json!("event missing SHA-256 digest");
+            } else if reg.count == 0 {
+                check["reason"] = json!("no extending events for this PCR");
             } else if let Ok(actual) = observed {
                 let expected = reg.value.iter().map(|b| format!("{b:02x}")).collect::<String>();
                 if expected == actual {
@@ -160,12 +189,18 @@ pub fn report(log_stdin: bool) -> (u8, Value) {
             }
         }
         if check["verdict"] == "UNKNOWN" {
+            if replayed.is_err() {
+                check["reason"] = json!("event log unavailable or invalid; see log_error");
+            } else if check["reason"].is_null() {
+                check["reason"] = json!("PCR value unavailable; see read_error");
+            }
             code = 2;
         }
         checks.push(check);
     }
     (code, json!({
         "schema": 1, "component": "BW-PCR", "bank": "sha256",
+        "interfaces": diagnostics(),
         "log_source": if log_stdin { "stdin" } else { LOG },
         "log_error": replayed.err(), "checks": checks,
         "coverage": if code == 2 { "incomplete" } else { "complete" }
@@ -208,6 +243,7 @@ mod tests {
 
     #[test]
     fn incomplete_record_cannot_match() {
+        assert!(load(io::empty()).err().unwrap().contains("empty event log"));
         let mut log = sample();
         log.pop();
         assert!(replay(&log).is_err());
