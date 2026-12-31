@@ -11,37 +11,36 @@
 [![OVMF](https://img.shields.io/badge/OVMF-4B8BBE?logo=uefi&logoColor=white)](https://github.com/tianocore/edk2)
 [![swtpm](https://img.shields.io/badge/swtpm-6A5ACD?logo=trusted&logoColor=white)](https://github.com/stefanberger/swtpm)
 [![GDB](https://img.shields.io/badge/GDB-A42E2B?logo=gnu&logoColor=white)](https://www.gnu.org/software/gdb/)
-[![Kali Linux](https://img.shields.io/badge/Kali_Linux-557C94?logo=kali-linux&logoColor=white)](https://www.kali.org/)
 [![Platform](https://img.shields.io/badge/platform-Linux-lightgrey.svg)]()
 [![Status](https://img.shields.io/badge/status-active%20development-yellow.svg)]()
 
 ---
 
-## 📖 Overview
+##  Overview
 
 **BootWarden** verifies each link in the boot chain of trust — from firmware to kernel — and flags signs of compromise associated with publicly documented UEFI bootkits and firmware implants.
 
 It is **not an antivirus**. It is a complementary visibility layer for boot-chain integrity that traditional EDR/XDR often misses.
 
-## 🔍 What It Checks
+##  What It Checks
 
 | Module | What it verifies | Covers |
 |---|---|---|
-| 🧱 **ESP Integrity** | Hashes of files in EFI System Partition vs. baseline; rogue `.efi` files | GRUB tampering, old vulnerable loaders (BlackLotus, BlackX) |
-| 🔗 **Bootloader Chain** | `shim` and `GRUB2` integrity on disk and in memory; `grub_verifiers_open` | Bootkitty, GRUB verifier patching |
-| 🧠 **Kernel Image** | In-memory unpacked kernel hash vs. baseline; `module_sig_check` | Bootkitty, Antarctic, in-memory kernel patching |
-| 🪝 **Boot Services Hooks** | Function pointers in Boot Services Table (`LoadImage`, `StartImage`) | Glupteba, EfiGuard, boot-chain interception |
-| 🔐 **Secure Boot State** | Secure Boot / Lockdown / `MokSBSStateRT` consistency | Antarctic, Lockdown state manipulation |
-| 🗝️ **MOK / dbx** | Registered MOK list; unrevoked old loaders; dbx state | BlackLotus, BlackX, anomalous MOK |
-| 💾 **SPI Flash** | Firmware component hashes (`CORE_DXE`, `CSMCORE`) vs. baseline (where accessible) | CosmicStrand, MoonBounce, LoJax, MosaicRegressor |
-| 🖼️ **LogoFAIL** | Boot logo image integrity in firmware | Bootkitty (CVE-2023-40238) |
+|  **ESP Integrity** | Hashes of files in EFI System Partition vs. baseline; rogue `.efi` files | GRUB tampering, old vulnerable loaders (BlackLotus, BlackX) |
+|  **Bootloader Chain** | `shim` and `GRUB2` integrity on disk and in memory; `grub_verifiers_open` | Bootkitty, GRUB verifier patching |
+|  **Kernel Image** | In-memory unpacked kernel hash vs. baseline; `module_sig_check` | Bootkitty, Antarctic, in-memory kernel patching |
+|  **Boot Services Hooks** | Function pointers in Boot Services Table (`LoadImage`, `StartImage`) | Glupteba, EfiGuard, boot-chain interception |
+|  **Secure Boot State** | Secure Boot / Lockdown / `MokSBSStateRT` consistency | Antarctic, Lockdown state manipulation |
+|  **MOK / dbx** | Registered MOK list; unrevoked old loaders; dbx state | BlackLotus, BlackX, anomalous MOK |
+|  **SPI Flash** | Firmware component hashes (`CORE_DXE`, `CSMCORE`) vs. baseline (where accessible) | CosmicStrand, MoonBounce, LoJax, MosaicRegressor |
+|  **LogoFAIL** | Boot logo image integrity in firmware | Bootkitty (CVE-2023-40238) |
 
-## ⚙️ Modes
+##  Modes
 
 - **Pre-boot (UEFI application)** — runs before OS handoff; checks ESP, bootloader, and firmware. Can act as a canary: stop or flag boot on failure.
 - **Post-boot (userspace)** — runs after OS load; checks in-memory kernel, Boot Services, Lockdown/MOK/dbx state.
 
-## 📊 Output
+##  Output
 
 Structured JSON/HTML report with per-link risk assessment and remediation guidance.
 
@@ -62,20 +61,20 @@ Structured JSON/HTML report with per-link risk assessment and remediation guidan
 
 | Technology | Purpose |
 |---|---|
-| 🦀 **Rust** | Core engine, CLI, ESP and integrity analysis |
-| ⚙️ **C** | Low-level UEFI components |
-| 🐍 **Python** | Automation, testing, lab tooling |
-| 🔩 **x86-64 Assembly** | Machine code analysis and reverse engineering |
-| 🏗️ **EDK II** | UEFI application development |
-| 🖥️ **QEMU + KVM** | Virtualization |
-| 📦 **OVMF** | Virtual UEFI firmware |
-| 🔐 **swtpm** | TPM 2.0 emulation |
-| 🐞 **GDB** | Debugging |
-| 🔬 **Ghidra** | Static binary analysis |
-| 🚀 **GitHub Actions** | CI/CD |
-| 🐉 **Kali Linux** | Physical test bench |
+|  **Rust** | Core engine, CLI, ESP and integrity analysis |
+|  **C** | Low-level UEFI components |
+|  **Python** | Automation, testing, lab tooling |
+|  **x86-64 Assembly** | Machine code analysis and reverse engineering |
+|  **EDK II** | UEFI application development |
+|  **QEMU + KVM** | Virtualization |
+|  **OVMF** | Virtual UEFI firmware |
+|  **swtpm** | TPM 2.0 emulation |
+|  **GDB** | Debugging |
+|  **Ghidra** | Static binary analysis |
+|  **GitHub Actions** | CI/CD |
+|  **Kali Linux** | Physical test bench |
 
-## 🏗️ Architecture
+##  Architecture
 
 ```mermaid
 flowchart TD
@@ -94,6 +93,6 @@ flowchart TD
     E --> M["LogoFAIL"]
 ```
 
-## 🚧 Status
+##  Status
 
 Active development. Checks are based on publicly documented bootkit techniques. BootWarden does not replace full EDR/XDR solutions — it supplements them at a layer they often do not cover.
