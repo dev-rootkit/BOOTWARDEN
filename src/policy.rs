@@ -1,11 +1,9 @@
-//! Read-only policy observations for the running Linux host.
 use serde_json::{json, Value};
 use std::fs;
 
 const GLOBAL: &str = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
 
 fn efi_flag(bytes: &[u8]) -> Option<&'static str> {
-    // efivarfs prepends four attribute bytes to the UINT8 payload.
     match bytes {
         [_, _, _, _, 0] => Some("disabled"),
         [_, _, _, _, 1] => Some("enabled"),
@@ -51,7 +49,7 @@ fn observe(path: &str, parse: fn(&[u8]) -> Option<&'static str>) -> Value {
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Profile {
-    /// Require Secure Boot, lockdown and explicit module restrictions.
+    #[value(help = "Require Secure Boot, lockdown and explicit module restrictions")]
     Hardened,
 }
 

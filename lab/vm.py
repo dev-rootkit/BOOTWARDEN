@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""BootWarden Phase 2: local QEMU lab for a Kali x86-64 desktop."""
 import argparse
 import os
 from pathlib import Path
@@ -31,8 +29,6 @@ def setup_packages(kali_only, with_guestfish=False):
         return
     if not KALI_KEY.is_file():
         raise SystemExit(f"Missing {KALI_KEY}. Check kali-archive-keyring.")
-    # Keep the same source selection for update and install. The file contains
-    # only a public archive URL and must be readable by the _apt sandbox.
     with tempfile.TemporaryDirectory(prefix="bw-apt-", dir="/tmp") as tmp:
         source = Path(tmp) / "kali.list"
         source.write_text(
@@ -150,7 +146,7 @@ def boot(vm, iso, network, lock):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="BootWarden Phase 2: local QEMU lab for a Kali x86-64 desktop.")
     sub = parser.add_subparsers(dest="action", required=True)
     setup = sub.add_parser("setup")
     setup.add_argument("--kali-only", action="store_true",

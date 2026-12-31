@@ -1,5 +1,3 @@
-"""BW-002: compare a single relative path in two temporary fixture trees."""
-
 import hashlib
 import unittest
 from pathlib import Path
@@ -8,7 +6,6 @@ from unittest.mock import patch
 
 
 def compare(expected: Path, observed: Path) -> str:
-    """Compare two known fixture files. Absence and read failures are inconclusive."""
     try:
         baseline = hashlib.sha256(expected.read_bytes()).digest()
         current = hashlib.sha256(observed.read_bytes()).digest()
@@ -36,7 +33,6 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(compare(self.expected, self.observed), "CHANGED")
 
     def test_unreadable_snapshot(self):
-        # A simulated read error works even if tests run with elevated privileges.
         with patch.object(Path, "read_bytes", side_effect=[b"fixture-0", PermissionError()]):
             self.assertEqual(compare(self.expected, self.observed), "UNKNOWN")
 

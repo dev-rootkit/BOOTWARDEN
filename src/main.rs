@@ -1,4 +1,3 @@
-//! Offline comparison of stable, read-only ESP copies.
 mod policy;
 mod pcr;
 mod trust;
@@ -17,35 +16,40 @@ use walkdir::WalkDir;
 
 #[derive(Parser)]
 enum Cli {
-    /// Compare SHA-256 PCRs 4 and 7 with the current firmware event log.
+    #[command(about = "Compare SHA-256 PCRs 4 and 7 with the current firmware event log")]
     Pcr {
-        /// Read a binary event log from this boot on stdin.
-        #[arg(long)]
+        #[arg(long, help = "Read a binary event log from this boot on stdin")]
         log_stdin: bool,
     },
-    /// Inventory visible runtime EFI signature lists on this Linux host.
+    #[command(about = "Inventory visible runtime EFI signature lists on this Linux host")]
     Trust {
-        /// Include SHA-256 fingerprints of individual X.509 entries.
-        #[arg(long)]
+        #[arg(long, help = "Include SHA-256 fingerprints of individual X.509 entries")]
         details: bool,
-        /// Show source availability and dbx counts without fingerprints.
-        #[arg(long, conflicts_with = "details")]
+        #[arg(long, conflicts_with = "details", help = "Show source availability and dbx counts without fingerprints")]
         summary: bool,
     },
-    /// Report read-only Linux policy observations for the running host.
+    #[command(about = "Report read-only Linux policy observations for the running host")]
     Policy {
-        /// Opt in to evaluation against a named policy.
-        #[arg(long, value_enum)]
+        #[arg(long, value_enum, help = "Opt in to evaluation against a named policy")]
         profile: Option<policy::Profile>,
     },
-    /// Print a candidate inventory to stdout. Never approves a baseline.
+    #[command(about = "Print a candidate inventory to stdout. Never approves a baseline")]
     Inventory {
         #[arg(long)]
         root: PathBuf,
         #[arg(long)]
         id: String,
     },
-    /// Compare a stable offline directory against a pinned manifest.
+    #[command(about = "Compare a candidate inventory with a pinned manifest without approving it.")]
+    Review {
+        #[arg(long)]
+        manifest: PathBuf,
+        #[arg(long)]
+        manifest_sha256: String,
+        #[arg(long)]
+        candidate: PathBuf,
+    },
+    #[command(about = "Compare a stable offline directory against a pinned manifest")]
     Scan {
         #[arg(long)]
         root: PathBuf,
@@ -103,7 +107,6 @@ fn measure(path: &Path) -> io::Result<(u64, String)> {
 }
 
 fn manifest_path(relative: &Path) -> String {
-    // Normalize only separators supplied by the host filesystem.
     relative.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
@@ -162,10 +165,7 @@ fn collect(root: &Path) -> (Index, Vec<String>) {
     (files, errors)
 }
 
-fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
-    if !format!("{:x}", Sha256::digest(bytes)).eq_ignore_ascii_case(pin) {
-        return Err("manifest digest mismatch".into());
-    }
+fn parse_manifest(bytes: &[u8]) -> Result<(String, Index), String> {
     let m: Manifest = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     if m.schema != 1 || m.files.is_empty() || m.id.trim().is_empty() {
         return Err("invalid or empty manifest".into());
@@ -179,7 +179,52 @@ fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
             return Err("invalid or duplicate manifest entry".into());
         }
     }
+    for path in index.keys() {
+        for (slash, _) in path.match_indices('/') {
+            if index.contains_key(&path[..slash]) {
+                return Err("manifest path is both a file and a directory".into());
+            }
+        }
+    }
     Ok((m.id, index))
+}
+
+fn reference(path: &Path, pin: &str) -> Result<(String, Index), String> {
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    if !format!("{:x}", Sha256::digest(&bytes)).eq_ignore_ascii_case(pin) {
+        return Err("manifest digest mismatch".into());
+    }
+    parse_manifest(&bytes)
+}
+
+enum Evidence {
+    Candidate,
+    CompleteScan,
+    PartialScan,
+}
+
+fn compare(expected: &Index, observed: &Index, evidence: Evidence) -> (u8, Vec<Value>) {
+    let mut findings = Vec::new();
+    let mut code = if matches!(evidence, Evidence::PartialScan) { 2 } else { 0 };
+    for k in expected.keys().chain(observed.keys()).collect::<BTreeSet<_>>() {
+        let a = expected.get(k);
+        let b = observed.get(k);
+        let (verdict, reason) = match (a, b) {
+            (Some(x), Some(y)) if x.size == y.size && x.sha256.eq_ignore_ascii_case(&y.sha256)
+                => ("MATCH", "size and SHA-256 agree"),
+            (Some(_), Some(_)) => ("CHANGED", "size or SHA-256 differs"),
+            (None, Some(_)) => ("ADDED", "outside approved inventory"),
+            (_, None) => match evidence {
+                Evidence::Candidate => ("MISSING", "absent from candidate inventory"),
+                Evidence::CompleteScan => ("MISSING", "absent from complete scan"),
+                Evidence::PartialScan => ("UNKNOWN", "incomplete scan"),
+            },
+        };
+        if code == 0 && verdict != "MATCH" { code = 1; }
+        findings.push(json!({"path": b.or(a).unwrap().path, "verdict": verdict,
+            "reason": reason, "expected": a, "observed": b}));
+    }
+    (code, findings)
 }
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
@@ -194,27 +239,22 @@ fn run(cli: Cli) -> Result<(u8, Value), String> {
             let files: Vec<_> = index.into_values().collect();
             Ok((0, json!(Manifest { schema: 1, id, files })))
         }
+        Cli::Review { manifest, manifest_sha256, candidate } => {
+            let (id, expected) = reference(&manifest, &manifest_sha256)?;
+            let bytes = fs::read(candidate).map_err(|e| format!("candidate: {e}"))?;
+            let (candidate_id, proposed) = parse_manifest(&bytes)
+                .map_err(|e| format!("candidate: {e}"))?;
+            let (code, findings) = compare(&expected, &proposed, Evidence::Candidate);
+            Ok((code, json!({"schema": 1, "operation": "review",
+                "baseline": id, "manifest_sha256": manifest_sha256,
+                "candidate": candidate_id, "candidate_sha256": format!("{:x}", Sha256::digest(&bytes)),
+                "coverage": "complete", "errors": [], "findings": findings})))
+        }
         Cli::Scan { root, manifest, manifest_sha256, source, collected_at } => {
-            let bytes = fs::read(manifest).map_err(|e| e.to_string())?;
-            let (id, expected) = reference(&bytes, &manifest_sha256)?;
+            let (id, expected) = reference(&manifest, &manifest_sha256)?;
             let (observed, errors) = collect(&root);
-            let mut findings = Vec::new();
-            let mut code = if errors.is_empty() { 0 } else { 2 };
-            for k in expected.keys().chain(observed.keys()).collect::<BTreeSet<_>>() {
-                let a = expected.get(k);
-                let b = observed.get(k);
-                let (verdict, reason) = match (a, b) {
-                    (Some(x), Some(y)) if x.size == y.size && x.sha256.eq_ignore_ascii_case(&y.sha256)
-                        => ("MATCH", "size and SHA-256 agree"),
-                    (Some(_), Some(_)) => ("CHANGED", "size or SHA-256 differs"),
-                    (None, Some(_)) => ("ADDED", "outside approved inventory"),
-                    (Some(_), None) if errors.is_empty() => ("MISSING", "absent from complete scan"),
-                    _ => ("UNKNOWN", "incomplete scan"),
-                };
-                if code == 0 && verdict != "MATCH" { code = 1; }
-                findings.push(json!({"path": b.or(a).unwrap().path, "verdict": verdict,
-                    "reason": reason, "expected": a, "observed": b}));
-            }
+            let evidence = if errors.is_empty() { Evidence::CompleteScan } else { Evidence::PartialScan };
+            let (code, findings) = compare(&expected, &observed, evidence);
             Ok((code, json!({"schema": 1, "source": source, "collected_at": collected_at,
                 "scan_unix": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs(),
                 "baseline": id, "manifest_sha256": manifest_sha256,

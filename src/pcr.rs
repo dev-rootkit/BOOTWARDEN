@@ -1,4 +1,3 @@
-//! Linux TPM0, PC Client crypto-agile log, SHA-256 PCRs 4 and 7 only.
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -52,7 +51,7 @@ fn replay(bytes: &[u8]) -> Result<[Register; 2], &'static str> {
     if spec.take(16)? != b"Spec ID Event03\0" {
         return Err("unsupported event log format");
     }
-    spec.take(8)?; // platform class, minor, major, errata, uintn size
+    spec.take(8)?;
     let algorithms = spec.u32()?;
     if !(1..=64).contains(&algorithms) {
         return Err("invalid algorithm count");
@@ -94,7 +93,7 @@ fn replay(bytes: &[u8]) -> Result<[Register; 2], &'static str> {
                 digest = Some(data);
             }
         }
-        log.sized()?; // consume event description without exposing it in the report
+        log.sized()?;
         if event == NO_ACTION {
             continue;
         }

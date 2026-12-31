@@ -11,6 +11,7 @@ jobs:
           persist-credentials: false
       - run: cargo build
       - run: cargo test
+      - run: python3 -m unittest discover -s lab
       - name: Check host policy output
         run: |
           rc=0; target/debug/bootwarden policy > policy.json || rc=$?

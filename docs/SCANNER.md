@@ -26,3 +26,23 @@ Set PIN to the approved digest and COLLECTED_AT to the UTC acquisition timestamp
 ```
 
 Exit 0 means complete match, 1 means complete with differences, 2 means invalid input or incomplete coverage. A traversal error conservatively turns unobserved expected paths into UNKNOWN. A completely empty EFI inventory is inconclusive. The JSON report preserves known differences. Paths are ASCII and case-insensitive. Only regular .efi files are hashed. No TPM, firmware or signature validation is performed.
+
+## Review a proposed update
+
+Keep the approved manifest and its independently supplied digest. Generate a new candidate from a separate, verified release copy. Use a fresh output filename for each version.
+
+```sh
+"$bw" inventory --root ./verified-v2 --id debian13-v2 > candidate-v2.json &&
+"$bw" review --manifest candidate.json --manifest-sha256 "$PIN" \
+  --candidate candidate-v2.json
+```
+
+`review` verifies the current pin before reading the candidate. It compares only the two inventories. In each finding, `expected` comes from the approved version and `observed` comes from the proposal. A `MISSING` entry means the candidate omits that path. The command never opens the ESP or changes either manifest.
+
+| Exit | Meaning |
+|---|---|
+| 0 | All file entries match. Version IDs, JSON formatting and entry order may differ. |
+| 1 | At least one file was added, changed or omitted. Review each difference. |
+| 2 | The pin failed or an input was unreadable or invalid. No findings are issued. |
+
+`candidate_sha256` identifies the exact bytes reviewed. Approval remains a separate decision. Verify the proposed changes against the intended release and distribute the approved digest independently. Keep the previous manifest, pin and reports. After an authorized rollback to the previous release, select its original manifest and pin together when running `scan`.

@@ -77,4 +77,14 @@ With both guests off, run `python3 lab/vm.py compare --exercise`. This requires 
 
 After a complete match, the launcher creates a disposable third directory from the export. It replaces the first sorted EFI file with inert text, removes the second and adds a text fixture named BW-LAB-ADDED.efi. Neither QCOW2 disk nor the original exports are modified. No fixture is executed.
 
-The scanner should exit 1 for the modified directory. The launcher checks complete coverage, every path and verdict, and exits 0 on success. With eight original files expect six MATCH, one CHANGED, one MISSING and one ADDED. See scan.json and exercise.json in the same report directory. This checks file differences only.
+For the final scan, the launcher copies the removed file into a new directory named `BW-LAB-Δ` in the disposable tree. The scanner only accepts ASCII paths, so it skips this directory and reports incomplete coverage. The unobserved original path must now be UNKNOWN. All other verdicts must stay the same.
+
+With eight original files, expect these reports in the same directory.
+
+| Report | Scanner exit | Coverage | Findings |
+|---|---|---|---|
+| `scan.json` | 0 | complete | 8 MATCH |
+| `exercise.json` | 1 | complete | 6 MATCH, 1 CHANGED, 1 MISSING, 1 ADDED |
+| `incomplete.json` | 2 | incomplete | 6 MATCH, 1 CHANGED, 1 UNKNOWN, 1 ADDED |
+
+The launcher exits 0 only after verifying all three scans, including the path error that caused incomplete coverage. To run the same checks on small text fixtures without a VM, run `cargo build` and `python3 -m unittest discover -s lab` from the repository root.

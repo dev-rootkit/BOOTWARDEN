@@ -1,4 +1,3 @@
-"""Compare two local BootWarden guests without mounting either disk on the host."""
 import hashlib
 import json
 import shutil
@@ -54,8 +53,15 @@ def scan(cli, root, manifest, pin, source, collected, output):
     return result.returncode, report
 
 
+def check_findings(report, expected, coverage, errors, name):
+    findings = report["findings"]
+    actual = {f["path"].lower(): f["verdict"] for f in findings}
+    if (report["coverage"] != coverage or report["errors"] != errors
+            or len(findings) != len(expected) or actual != expected):
+        raise ValueError(f"Unexpected scan results. Inspect {name}")
+
+
 def verify_changes(cli, work, manifest, pin, collected, out, clean):
-    # Derive all write targets from local directory entries, never report paths.
     scratch = work / "exercise"
     shutil.copytree(work / "snapshot", scratch)
     files = sorted(p for p in scratch.rglob("*")
@@ -68,9 +74,7 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
         raise ValueError("Reserved fixture name already present")
 
     expected = {p.relative_to(scratch).as_posix().lower(): "MATCH" for p in files}
-    if (clean["coverage"] != "complete" or len(clean["findings"]) != len(files)
-            or {f["path"].lower(): f["verdict"] for f in clean["findings"]} != expected):
-        raise ValueError("Initial comparison must cover all files and match")
+    check_findings(clean, expected, "complete", [], "scan.json")
 
     changed.write_bytes(b"BootWarden inert replacement, no executable code")
     missing.unlink()
@@ -80,11 +84,22 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
 
     code, report = scan(cli, scratch, manifest, pin, "lab-exercise", collected,
                         out / "exercise.json")
-    actual = {f["path"].lower(): f["verdict"] for f in report["findings"]}
-    if (code != 1 or report["coverage"] != "complete" or report["errors"]
-            or len(report["findings"]) != len(expected) or actual != expected):
-        raise ValueError("Unexpected exercise results. Inspect exercise.json")
-    print("PASS: all paths and verdicts verified")
+    if code != 1:
+        raise ValueError(f"Expected exit 1, got {code}. Inspect exercise.json")
+    check_findings(report, expected, "complete", [], "exercise.json")
+
+    skipped = scratch / "BW-LAB-Δ"
+    skipped.mkdir()
+    relative = missing.relative_to(scratch)
+    shutil.copyfile(work / "snapshot" / relative, skipped / missing.name)
+    expected[relative.as_posix().lower()] = "UNKNOWN"
+    code, report = scan(cli, scratch, manifest, pin, "lab-incomplete", collected,
+                        out / "incomplete.json")
+    if code != 2:
+        raise ValueError(f"Expected exit 2, got {code}. Inspect incomplete.json")
+    check_findings(report, expected, "incomplete", [f"unsupported path: {skipped.name}"],
+                   "incomplete.json")
+    print("PASS: complete and incomplete scans verified")
     return 0
 
 
@@ -108,7 +123,6 @@ def compare(base, clone, exercise=False):
             raise ValueError(f"Inventory failed: {ref.stdout.decode()}")
         manifest = work / "baseline.json"
         manifest.write_bytes(ref.stdout)
-        # Reproducibility check only. Neither disk is an independent trust anchor.
         pin = hashlib.sha256(ref.stdout).hexdigest()
         out = Path(tempfile.mkdtemp(prefix="restore-", dir=reports))
         (out / "baseline.json").write_bytes(ref.stdout)

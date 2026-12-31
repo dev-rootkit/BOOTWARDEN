@@ -1,4 +1,3 @@
-//! Local inventory of visible EFI signature lists. No enrollment or trust decisions.
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -8,7 +7,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const GLOBAL: &str = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
 const DATABASE: &str = "d719b2cb-3d3a-4596-a3bc-dad00e67656f";
 const SHIM: &str = "605dab50-e046-4300-abb6-3dd810dd8b23";
-// EFI GUIDs as stored on little-endian x86-64.
 const X509: [u8; 16] = [
     0xa1, 0x59, 0xc0, 0xa5, 0xe4, 0x94, 0xa7, 0x4a,
     0x87, 0xb5, 0xab, 0x15, 0x5c, 0x2b, 0xf0, 0x72,
@@ -47,7 +45,6 @@ fn inventory(mut data: &[u8], details: bool) -> Result<Value, &'static str> {
             if kind == X509 {
                 certs += 1;
                 if details {
-                    // Exclude the owner GUID from the certificate fingerprint.
                     fingerprints.push(digest(&entry[16..]));
                 }
             } else if kind == SHA256 {

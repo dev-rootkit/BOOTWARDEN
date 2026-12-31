@@ -20,6 +20,8 @@
 
 The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [Rust CLI](docs/SCANNER.md) compares offline EFI files with a pinned inventory. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
 
+[bootwarden review](docs/SCANNER.md#review-a-proposed-update) compares a proposed EFI inventory with the pinned baseline before approval.
+
 [bootwarden trust](docs/TRUST.md) inventories visible EFI signature lists and optional certificate fingerprints.
 
 [bootwarden pcr](docs/PCR.md) compares local SHA-256 PCRs 4 and 7 with the firmware event log.

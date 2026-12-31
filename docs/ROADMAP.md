@@ -21,10 +21,12 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **Phase 2 restore** — Debian 13 on QEMU booted after restoration. The operator’s two console photos showed the same eight EFI paths and visually matching SHA-256 values (four pairs). Both /dev/tpm0 and /dev/tpmrm0 were visible. This records a visual comparison only. No TPM state continuity, Secure Boot policy or file authenticity was established.
 
-- **Phase 3 / BW-ESP** — Operator confirmed the release build and initial guestfish comparison on Kali. Baseline vs restored reported complete coverage and eight MATCH results. The operator also confirmed the expected [controlled change results](../lab/README.md#verify-change-detection) on an exported copy. Six matched, one changed, one was missing and one was added. Incomplete coverage remains a separate validation case.
+- **Phase 3 / BW-ESP** - Operator confirmed the release build and initial guestfish comparison on Kali. Baseline vs restored reported complete coverage and eight MATCH results. The operator also confirmed the expected [controlled change results](../lab/README.md#verify-change-detection) on an exported copy. Six matched, one changed, one was missing and one was added. The incomplete scan now has an automated fixture test. Validation on the Kali guest export is pending.
 
 - **BW-POL** — Initial Linux host run returned five readable observations. Optional hardened profile added for configuration comparison. The operator confirmed four deviations and zero unknown rules on the lab host. This describes the selected configuration profile only.
 
 - **BW-TRUST** — Kali build and partial inventory confirmed. One dbx payload parsed with 222 SHA-256 entries. PK, KEK, db and MokListRT were not visible. No conclusions about revocation freshness or enrollment history. Compact output confirmed on Kali. The EFI variable directory was nonempty and the MOK table path was not visible.
 
 - **BW-PCR** — Kali host validation confirmed by the operator. Direct event log access was denied. With a privileged reader piping the same-boot log to the unprivileged scanner, both SHA-256 PCR 4 and PCR 7 returned MATCH. This demonstrates local log consistency for this boot only.
+
+- **Phase 6 / BW-ESP** - [Manifest review](SCANNER.md#review-a-proposed-update) compares a proposed inventory with a pinned baseline. Local fixture tests cover a version change, a mismatched pin, invalid paths and a return to the original files and baseline. Approval and digest distribution remain external.
