@@ -1,6 +1,6 @@
 # 🛡️ BootWarden
 
-**Chain-of-trust integrity checker for Linux/Windows boot chains — detects UEFI bootkits and firmware implants.**
+**Linux x86-64 boot integrity research focused on EFI bootloader tampering.**
 
 [![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![C](https://img.shields.io/badge/C-00599C?logo=c&logoColor=white)](https://en.wikipedia.org/wiki/C_(programming_language))
@@ -12,19 +12,27 @@
 [![swtpm](https://img.shields.io/badge/swtpm-6A5ACD?logo=trusted&logoColor=white)](https://github.com/stefanberger/swtpm)
 [![GDB](https://img.shields.io/badge/GDB-A42E2B?logo=gnu&logoColor=white)](https://www.gnu.org/software/gdb/)
 [![Platform](https://img.shields.io/badge/platform-Linux-lightgrey.svg)]()
-[![Status](https://img.shields.io/badge/status-active%20development-yellow.svg)]()
+[![Status](https://img.shields.io/badge/status-pre--alpha-yellow.svg)]()
 
 ---
 
-##  Overview
+## Overview
 
-**BootWarden** verifies each link in the boot chain of trust — from firmware to kernel — and flags signs of compromise associated with publicly documented UEFI bootkits and firmware implants.
+BootWarden is in Phase 0. The first experiment compares a known file in two temporary directory trees. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
 
-It is **not an antivirus**. It is a complementary visibility layer for boot-chain integrity that traditional EDR/XDR often misses.
+### BW-002 / Run the lab
 
-##  What It Checks
+```sh
+python3 lab/test_bw002.py
+```
 
-| Module | What it verifies | Covers |
+Four tests cover matching files, a one-byte change, a simulated permission error and an unavailable baseline. The fixtures contain inert text. No root privileges, live ESP access or external packages are required.
+
+**Next contribution:** Add a test for a missing snapshot file. Expect `UNKNOWN` until a complete directory inventory can establish absence.
+
+## Planned detection research
+
+| Module | Proposed evidence | Cases to study |
 |---|---|---|
 |  **ESP Integrity** | Hashes of files in EFI System Partition vs. baseline; rogue `.efi` files | GRUB tampering, old vulnerable loaders (BlackLotus, BlackX) |
 |  **Bootloader Chain** | `shim` and `GRUB2` integrity on disk and in memory; `grub_verifiers_open` | Bootkitty, GRUB verifier patching |
@@ -35,29 +43,19 @@ It is **not an antivirus**. It is a complementary visibility layer for boot-chai
 |  **SPI Flash** | Firmware component hashes (`CORE_DXE`, `CSMCORE`) vs. baseline (where accessible) | CosmicStrand, MoonBounce, LoJax, MosaicRegressor |
 |  **LogoFAIL** | Boot logo image integrity in firmware | Bootkitty (CVE-2023-40238) |
 
-##  Modes
+## Planned modes
 
-- **Pre-boot (UEFI application)** — runs before OS handoff; checks ESP, bootloader, and firmware. Can act as a canary: stop or flag boot on failure.
-- **Post-boot (userspace)** — runs after OS load; checks in-memory kernel, Boot Services, Lockdown/MOK/dbx state.
+- **Pre-boot** — explore collecting EFI evidence before the OS handoff.
+- **Linux userspace** — compare ESP files and review exported evidence and security policy state.
 
-##  Output
+## Example verdicts
 
-Structured JSON/HTML report with per-link risk assessment and remediation guidance.
-
-```json
-{
-  "boot_chain": {
-    "esp": { "status": "ok", "hash": "a1b2c3..." },
-    "grub": { "status": "ok", "hash": "d4e5f6..." },
-    "kernel": { "status": "warn", "hash": "g7h8i9...", "reason": "module_sig_check patched" },
-    "boot_services": { "status": "ok" },
-    "secure_boot": { "status": "ok", "lockdown": "integrity" },
-    "mok": { "status": "ok", "entries": 3 },
-    "spi_flash": { "status": "unknown", "reason": "no access" }
-  }
-}
-```
-## 🛠️ Tech Stack
+| Result | Meaning in BW-002 |
+|---|---|
+| `MATCH` | Both SHA-256 digests agree. |
+| `CHANGED` | The digests differ. |
+| `UNKNOWN` | At least one file could not be read. |
+## 🛠️ Planned Tech Stack
 
 | Technology | Purpose |
 |---|---|
@@ -74,7 +72,7 @@ Structured JSON/HTML report with per-link risk assessment and remediation guidan
 |  **GitHub Actions** | CI/CD |
 |  **Kali Linux** | Physical test bench |
 
-##  Architecture
+## Proposed Architecture
 
 ```mermaid
 flowchart TD
@@ -93,6 +91,6 @@ flowchart TD
     E --> M["LogoFAIL"]
 ```
 
-##  Status
+## Status
 
-Active development. Checks are based on publicly documented bootkit techniques. BootWarden does not replace full EDR/XDR solutions — it supplements them at a layer they often do not cover.
+[Roadmap](docs/ROADMAP.md) · Linux only. No live bootkit detection or firmware coverage has been validated.

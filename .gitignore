@@ -1,0 +1,48 @@
+# Rust (keep Cargo.lock for the CLI)
+target/
+**/*.rs.bk
+
+# EDK II workspace outputs
+/Build/
+/firmware/Build/
+**/Conf/target.txt
+**/Conf/tools_def.txt
+**/Conf/build_rule.txt
+**/Conf/.cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local VM state, firmware dumps and machine-specific reports
+/lab/state/
+/lab/dumps/
+/lab/reports/
+*.qcow2
+*.vmdk
+*.vdi
+OVMF_VARS*.fd
+*.log
+
+# Local credentials and signing keys
+.env
+.env.*
+!.env.example
+/keys/
+*.key
+*.pfx
+*.p12
+*.pem
+
+# Editor and OS noise
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
