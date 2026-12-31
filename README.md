@@ -76,6 +76,10 @@ flowchart TD
     F["Optional pre-boot evidence"] --> D
 ```
 
+## Phase 2 / [Kali VM setup](lab/README.md)
+
+QEMU/KVM, OVMF and a software TPM. Guest boot and recovery validation pending.
+
 ## Status
 
 [Threat model](docs/THREAT_MODEL.md) · [Roadmap](docs/ROADMAP.md) · Linux only. No live bootkit detection or firmware coverage has been validated.

@@ -1,0 +1,45 @@
+# Phase 2 / Kali x86-64 desktop
+
+Run in the repository root as a regular desktop user. Python 3 and sudo are required. Only package management uses sudo. Review apt's proposed transaction before confirming. Rust is not needed for this phase.
+
+```sh
+python3 lab/vm.py setup
+python3 lab/vm.py init
+```
+
+Setup refreshes apt metadata, requests QEMU, GTK, qemu-img, OVMF and swtpm, then checks the session. Repeat checks with `python3 lab/vm.py check`. If KVM access fails, inspect `id` and the ACL for /dev/kvm. Do not run QEMU as root.
+
+Download and [verify](https://www.debian.org/CD/verify) the [Debian amd64 netinst ISO](https://www.debian.org/download) outside the repository. Substitute its actual path below.
+
+```sh
+python3 lab/vm.py run --iso /path/to/debian-amd64-netinst.iso --network
+```
+
+Install Debian in UEFI mode on the guest's 32 GiB virtio disk. Choose a minimal installation. The VM has 2 vCPUs and 4 GiB RAM. Networking is opt-in per launch. Use NAT only for a trusted installer and updates. Standard OVMF with a fresh variable store does not guarantee Secure Boot enforcement.
+
+After installation, shut down Debian cleanly. Boot the installed guest without the ISO or networking.
+
+```sh
+python3 lab/vm.py run
+```
+
+Inside Debian confirm that /sys/firmware/efi and /dev/tpm0 exist and /boot/efi is mounted. Record the following output outside the guest for comparison. An empty inventory is inconclusive.
+
+```sh
+findmnt --mountpoint /boot/efi
+sudo find /boot/efi -type f -iname '*.efi' -exec sha256sum {} + | LC_ALL=C sort
+```
+
+Shut down Debian cleanly and wait for QEMU to exit. From Kali run the following once.
+
+```sh
+python3 lab/vm.py snapshot
+python3 lab/vm.py restore
+python3 lab/vm.py run --restored
+```
+
+Repeat the guest checks. Compare the inventory with the saved copy. This verifies reproducibility only. Phase 2 remains open until the restored VM boots with its TPM and the inventory agrees.
+
+## State ownership
+
+The launcher manages lab/state/live, baseline and restored. Each contains the disk, OVMF code, writable UEFI variables and TPM state. Only use the launcher for these guests. Snapshot and restore are full offline copies, refuse existing destinations and need additional disk space. Never run the original and restored identity concurrently. Keep VM state private. No host ESP, physical disk or physical TPM is passed through.
