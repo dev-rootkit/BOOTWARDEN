@@ -102,6 +102,20 @@ fn measure(path: &Path) -> io::Result<(u64, String)> {
     Ok((size, format!("{:x}", hash.finalize())))
 }
 
+fn manifest_path(relative: &Path) -> String {
+    // Normalize only separators supplied by the host filesystem.
+    relative.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/")
+}
+
+#[test]
+fn nested_paths_use_manifest_separators() {
+    let path = Path::new("EFI").join("Boot").join("sample.efi");
+    let rel = manifest_path(&path);
+    assert_eq!(rel, "EFI/Boot/sample.efi");
+    assert_eq!(key(&rel).as_deref(), Some("efi/boot/sample.efi"));
+    assert!(key(r"EFI\Boot\sample.efi").is_none());
+}
+
 fn collect(root: &Path) -> (Index, Vec<String>) {
     let mut files = Index::new();
     let mut errors = Vec::new();
@@ -119,7 +133,7 @@ fn collect(root: &Path) -> (Index, Vec<String>) {
             if !kind.is_dir() { errors.push("expected a directory root".into()); }
             continue;
         }
-        let rel = entry.path().strip_prefix(root).unwrap().to_string_lossy().to_string();
+        let rel = manifest_path(entry.path().strip_prefix(root).unwrap());
         let Some(k) = key(&rel) else {
             errors.push(format!("unsupported path: {rel}"));
             if kind.is_dir() { walk.skip_current_dir(); }
