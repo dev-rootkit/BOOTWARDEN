@@ -1,3 +1,4 @@
+mod baseline;
 mod policy;
 mod pcr;
 mod trust;
@@ -45,10 +46,8 @@ enum Cli {
     },
     #[command(about = "Compare a candidate inventory with a pinned manifest without approving it.")]
     Review {
-        #[arg(long)]
-        manifest: PathBuf,
-        #[arg(long)]
-        manifest_sha256: String,
+        #[command(flatten)]
+        baseline: baseline::Baseline,
         #[arg(long)]
         candidate: PathBuf,
     },
@@ -56,10 +55,8 @@ enum Cli {
     Scan {
         #[arg(long)]
         root: PathBuf,
-        #[arg(long)]
-        manifest: PathBuf,
-        #[arg(long)]
-        manifest_sha256: String,
+        #[command(flatten)]
+        baseline: baseline::Baseline,
         #[arg(long)]
         source: String,
         #[arg(long)]
@@ -192,14 +189,6 @@ fn parse_manifest(bytes: &[u8]) -> Result<(String, Index), String> {
     Ok((m.id, index))
 }
 
-fn reference(path: &Path, pin: &str) -> Result<(String, Index), String> {
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    if !format!("{:x}", Sha256::digest(&bytes)).eq_ignore_ascii_case(pin) {
-        return Err("manifest digest mismatch".into());
-    }
-    parse_manifest(&bytes)
-}
-
 enum Evidence {
     Candidate,
     CompleteScan,
@@ -242,27 +231,29 @@ fn run(cli: Cli) -> Result<(u8, Value), String> {
             let files: Vec<_> = index.into_values().collect();
             Ok((0, json!(Manifest { schema: 1, id, files })))
         }
-        Cli::Review { manifest, manifest_sha256, candidate } => {
-            let (id, expected) = reference(&manifest, &manifest_sha256)?;
+        Cli::Review { baseline, candidate } => {
+            let verified = baseline.verify()?;
             let bytes = fs::read(candidate).map_err(|e| format!("candidate: {e}"))?;
             let (candidate_id, proposed) = parse_manifest(&bytes)
                 .map_err(|e| format!("candidate: {e}"))?;
-            let (code, findings) = compare(&expected, &proposed, Evidence::Candidate);
-            Ok((code, json!({"schema": 1, "operation": "review",
-                "baseline": id, "manifest_sha256": manifest_sha256,
+            let (code, findings) = compare(&verified.files, &proposed, Evidence::Candidate);
+            let mut report = json!({"schema": 1, "operation": "review",
                 "candidate": candidate_id, "candidate_sha256": format!("{:x}", Sha256::digest(&bytes)),
-                "coverage": "complete", "errors": [], "findings": findings})))
+                "coverage": "complete", "errors": [], "findings": findings});
+            verified.record(&mut report);
+            Ok((code, report))
         }
-        Cli::Scan { root, manifest, manifest_sha256, source, collected_at } => {
-            let (id, expected) = reference(&manifest, &manifest_sha256)?;
+        Cli::Scan { root, baseline, source, collected_at } => {
+            let verified = baseline.verify()?;
             let (observed, errors) = collect(&root);
             let evidence = if errors.is_empty() { Evidence::CompleteScan } else { Evidence::PartialScan };
-            let (code, findings) = compare(&expected, &observed, evidence);
-            Ok((code, json!({"schema": 1, "source": source, "collected_at": collected_at,
+            let (code, findings) = compare(&verified.files, &observed, evidence);
+            let mut report = json!({"schema": 1, "source": source, "collected_at": collected_at,
                 "scan_unix": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs(),
-                "baseline": id, "manifest_sha256": manifest_sha256,
                 "coverage": if errors.is_empty() {"complete"} else {"incomplete"},
-                "errors": errors, "findings": findings})))
+                "errors": errors, "findings": findings});
+            verified.record(&mut report);
+            Ok((code, report))
         }
     }
 }

@@ -41,9 +41,9 @@ def export(vm, root):
         raise ValueError("Partition 1 lacks an EFI directory. Check lab layout.")
 
 
-def scan(cli, root, manifest, pin, source, collected, output):
+def scan(cli, root, manifest, verification, source, collected, output):
     result = sp.run([cli, "scan", "--root", root, "--manifest", manifest,
-                     "--manifest-sha256", pin, "--source", source,
+                     *verification, "--source", source,
                      "--collected-at", collected], stdout=sp.PIPE)
     report = json.loads(result.stdout)
     output.write_bytes(result.stdout)
@@ -59,6 +59,50 @@ def check_findings(report, expected, coverage, errors, name):
     if (report["coverage"] != coverage or report["errors"] != errors
             or len(findings) != len(expected) or actual != expected):
         raise ValueError(f"Unexpected scan results. Inspect {name}")
+
+
+def verify_approvals(cli, work, manifest, pin, collected, out, original_id, changes):
+    scratch = work / "exercise"
+    candidate = out / "candidate.json"
+    candidate_id = "lab-update"
+    raw = sp.check_output([cli, "inventory", "--root", scratch, "--id", candidate_id])
+    candidate.write_bytes(raw)
+    new_pin = hashlib.sha256(raw).hexdigest()
+    review = sp.run([cli, "review", "--manifest", manifest, "--manifest-sha256", pin,
+                     "--candidate", candidate], stdout=sp.PIPE)
+    (out / "review.json").write_bytes(review.stdout)
+    report = json.loads(review.stdout)
+    if review.returncode != 1 or report.get("candidate_sha256") != new_pin:
+        raise ValueError("Unexpected update review. Inspect review.json")
+    check_findings(report, changes, "complete", [], "review.json")
+
+    catalog = out / "approvals.json"
+    pins = {original_id: pin, candidate_id: new_pin}
+    entries = [{"id": name, "manifest_sha256": digest} for name, digest in pins.items()]
+    data = json.dumps({"schema": 1, "baselines": entries}, indent=2).encode()
+    catalog.write_bytes(data)
+    catalog_pin = hashlib.sha256(data).hexdigest()
+    args = ("--approvals", catalog, "--approvals-sha256", catalog_pin, "--baseline-id")
+
+    def verify_version(root, path, selected, excluded, label):
+        name = f"{label}.json"
+        code, result = scan(cli, root, path, (*args, selected), label, collected, out / name)
+        if (code != 0 or result["baseline"] != selected
+                or result["manifest_sha256"] != pins[selected]
+                or result["approvals_sha256"] != catalog_pin):
+            raise ValueError(f"Wrong baseline selection. Inspect {name}")
+        expected = {key: "MATCH" for key, verdict in changes.items() if verdict != excluded}
+        check_findings(result, expected, "complete", [], name)
+
+    verify_version(scratch, candidate, candidate_id, "MISSING", "update")
+    code, rejected = scan(cli, scratch, candidate, (*args, original_id), "wrong-version",
+                          collected, out / "wrong-version.json")
+    if code != 2:
+        raise ValueError("Wrong baseline accepted. Inspect wrong-version.json")
+    check_findings(rejected, {}, "incomplete", ["manifest digest mismatch"], "wrong-version.json")
+    verify_version(work / "snapshot", manifest, original_id, "ADDED", "rollback")
+    if catalog.read_bytes() != data or candidate.read_bytes() != raw:
+        raise ValueError("Approval inputs changed during verification")
 
 
 def verify_changes(cli, work, manifest, pin, collected, out, clean):
@@ -82,24 +126,26 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
     for path, state in ((changed, "CHANGED"), (missing, "MISSING"), (added, "ADDED")):
         expected[path.relative_to(scratch).as_posix().lower()] = state
 
-    code, report = scan(cli, scratch, manifest, pin, "lab-exercise", collected,
+    direct = ("--manifest-sha256", pin)
+    code, report = scan(cli, scratch, manifest, direct, "lab-exercise", collected,
                         out / "exercise.json")
     if code != 1:
         raise ValueError(f"Expected exit 1, got {code}. Inspect exercise.json")
     check_findings(report, expected, "complete", [], "exercise.json")
+    verify_approvals(cli, work, manifest, pin, collected, out, clean["baseline"], expected)
 
     skipped = scratch / "BW-LAB-Δ"
     skipped.mkdir()
     relative = missing.relative_to(scratch)
     shutil.copyfile(work / "snapshot" / relative, skipped / missing.name)
     expected[relative.as_posix().lower()] = "UNKNOWN"
-    code, report = scan(cli, scratch, manifest, pin, "lab-incomplete", collected,
+    code, report = scan(cli, scratch, manifest, direct, "lab-incomplete", collected,
                         out / "incomplete.json")
     if code != 2:
         raise ValueError(f"Expected exit 2, got {code}. Inspect incomplete.json")
     check_findings(report, expected, "incomplete", [f"unsupported path: {skipped.name}"],
                    "incomplete.json")
-    print("PASS: complete and incomplete scans verified")
+    print("PASS: complete and incomplete scans, update and rollback verified")
     return 0
 
 
@@ -126,7 +172,7 @@ def compare(base, clone, exercise=False):
         pin = hashlib.sha256(ref.stdout).hexdigest()
         out = Path(tempfile.mkdtemp(prefix="restore-", dir=reports))
         (out / "baseline.json").write_bytes(ref.stdout)
-        code, report = scan(cli, work / "snapshot", manifest, pin, "lab-restored",
+        code, report = scan(cli, work / "snapshot", manifest, ("--manifest-sha256", pin), "lab-restored",
                             collected, out / "scan.json")
         if exercise and code == 0:
             return verify_changes(cli, work, manifest, pin, collected, out, report)

@@ -46,3 +46,29 @@ Keep the approved manifest and its independently supplied digest. Generate a new
 | 2 | The pin failed or an input was unreadable or invalid. No findings are issued. |
 
 `candidate_sha256` identifies the exact bytes reviewed. Approval remains a separate decision. Verify the proposed changes against the intended release and distribute the approved digest independently. Keep the previous manifest, pin and reports. After an authorized rollback to the previous release, select its original manifest and pin together when running `scan`.
+
+## Select an approved version
+
+For several approved versions of the same machine, keep a JSON catalog on the verifier. Each entry binds a case-sensitive manifest ID to the SHA-256 of that manifest's exact bytes. Replace both placeholders below with the independently approved 64-digit hexadecimal digests.
+
+```json
+{
+  "schema": 1,
+  "baselines": [
+    {"id": "debian13-v1", "manifest_sha256": "<approved v1 digest>"},
+    {"id": "debian13-v2", "manifest_sha256": "<approved v2 digest>"}
+  ]
+}
+```
+
+Obtain the current catalog digest through a protected channel and set `CATALOG_PIN` on the verifier. Keep the catalog and manifests outside the snapshot. Use the same three options with `scan` or `review` in place of `--manifest-sha256`.
+
+```sh
+"$bw" scan --root ./snapshot --manifest candidate-v2.json \
+  --approvals approvals.json --approvals-sha256 "$CATALOG_PIN" \
+  --baseline-id debian13-v2 --source restored --collected-at "$COLLECTED_AT"
+```
+
+The scanner verifies the catalog digest before parsing it. The catalog must be a regular file of at most 1 MiB. Duplicate IDs, malformed entries and unknown fields invalidate the entire catalog. The selected ID and its digest must both match the supplied manifest before the scanner reads the snapshot or review candidate. A failed verification returns exit 2 with no findings. A verified report includes `baseline`, `manifest_sha256` and `approvals_sha256`.
+
+For an authorized rollback, restore the previous release separately, then select its manifest and ID from the current catalog. To retire a version, remove its entry and distribute a new catalog digest. The operator controls which digest and ID are current. An old catalog and its old digest can still validate together. BootWarden never changes the installed release or grants approval automatically.
