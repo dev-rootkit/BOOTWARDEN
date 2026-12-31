@@ -76,19 +76,30 @@ def verify_approvals(cli, work, manifest, pin, collected, out, original_id, chan
         raise ValueError("Unexpected update review. Inspect review.json")
     check_findings(report, changes, "complete", [], "review.json")
 
-    catalog = out / "approvals.json"
     pins = {original_id: pin, candidate_id: new_pin}
     entries = [{"id": name, "manifest_sha256": digest} for name, digest in pins.items()]
-    data = json.dumps({"schema": 1, "baselines": entries}, indent=2).encode()
-    catalog.write_bytes(data)
-    catalog_pin = hashlib.sha256(data).hexdigest()
-    args = ("--approvals", catalog, "--approvals-sha256", catalog_pin, "--baseline-id")
+    minimum = 2
+
+    def write_catalog(name, generation, baselines):
+        catalog = out / name
+        data = json.dumps({"schema": 2, "generation": generation, "baselines": baselines},
+                          indent=2).encode()
+        catalog.write_bytes(data)
+        digest = hashlib.sha256(data).hexdigest()
+        args = ("--approvals", catalog, "--approvals-sha256", digest,
+                "--min-catalog-generation", str(minimum), "--baseline-id")
+        return args, digest
+
+    args, catalog_pin = write_catalog("approvals.json", 2, entries)
+    old_args, old_pin = write_catalog("previous-approvals.json", 1, entries[:1])
 
     def verify_version(root, path, selected, excluded, label):
         name = f"{label}.json"
         code, result = scan(cli, root, path, (*args, selected), label, collected, out / name)
         if (code != 0 or result["baseline"] != selected
                 or result["manifest_sha256"] != pins[selected]
+                or result.get("catalog_generation") != 2
+                or result.get("min_catalog_generation") != minimum
                 or result["approvals_sha256"] != catalog_pin):
             raise ValueError(f"Wrong baseline selection. Inspect {name}")
         expected = {key: "MATCH" for key, verdict in changes.items() if verdict != excluded}
@@ -100,9 +111,17 @@ def verify_approvals(cli, work, manifest, pin, collected, out, original_id, chan
     if code != 2:
         raise ValueError("Wrong baseline accepted. Inspect wrong-version.json")
     check_findings(rejected, {}, "incomplete", ["manifest digest mismatch"], "wrong-version.json")
+    code, stale = scan(cli, work / "snapshot", manifest, (*old_args, original_id), "stale-catalog",
+                       collected, out / "stale-catalog.json")
+    if code != 2:
+        raise ValueError("Stale catalog accepted. Inspect stale-catalog.json")
+    check_findings(stale, {}, "incomplete", ["catalog generation 1 is below minimum 2"],
+                   "stale-catalog.json")
     verify_version(work / "snapshot", manifest, original_id, "ADDED", "rollback")
-    if catalog.read_bytes() != data or candidate.read_bytes() != raw:
-        raise ValueError("Approval inputs changed during verification")
+    for path, digest in ((out / "approvals.json", catalog_pin), (out / "previous-approvals.json", old_pin),
+                         (candidate, new_pin), (manifest, pin)):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Approval input changed during verification: {path.name}")
 
 
 def verify_changes(cli, work, manifest, pin, collected, out, clean):
@@ -145,7 +164,7 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
         raise ValueError(f"Expected exit 2, got {code}. Inspect incomplete.json")
     check_findings(report, expected, "incomplete", [f"unsupported path: {skipped.name}"],
                    "incomplete.json")
-    print("PASS: complete and incomplete scans, update and rollback verified")
+    print("PASS: scans, update, stale catalog rejection and rollback verified")
     return 0
 
 

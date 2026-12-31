@@ -72,3 +72,20 @@ Obtain the current catalog digest through a protected channel and set `CATALOG_P
 The scanner verifies the catalog digest before parsing it. The catalog must be a regular file of at most 1 MiB. Duplicate IDs, malformed entries and unknown fields invalidate the entire catalog. The selected ID and its digest must both match the supplied manifest before the scanner reads the snapshot or review candidate. A failed verification returns exit 2 with no findings. A verified report includes `baseline`, `manifest_sha256` and `approvals_sha256`.
 
 For an authorized rollback, restore the previous release separately, then select its manifest and ID from the current catalog. To retire a version, remove its entry and distribute a new catalog digest. The operator controls which digest and ID are current. An old catalog and its old digest can still validate together. BootWarden never changes the installed release or grants approval automatically.
+
+## Reject stale catalogs
+
+Use schema 2 to reject an older catalog even if it comes with its original digest. Keep the same `baselines` array, change `schema` to `2` and add a top-level positive integer `generation`. Increase it for each revision of the catalog for that machine. Publish the digest of the updated file through the approval channel.
+
+Set `MIN_GENERATION` from trusted verifier policy. Keep it separate from the catalog and snapshot. Supply it with every schema 2 invocation of `scan` or `review`.
+
+```sh
+"$bw" scan --root ./snapshot --manifest candidate-v2.json \
+  --approvals approvals.json --approvals-sha256 "$CATALOG_PIN" \
+  --min-catalog-generation "$MIN_GENERATION" --baseline-id debian13-v2 \
+  --source restored --collected-at "$COLLECTED_AT"
+```
+
+After verifying the digest, BootWarden rejects a generation below the minimum with exit 2 and no findings. A verified report records `catalog_generation` and `min_catalog_generation`. To authorize an older release, list its ID and digest in the current catalog and keep the minimum unchanged.
+
+BootWarden stores no generation history. An outdated minimum can still admit an outdated catalog. Schema 1 and direct manifest pins remain available without a freshness check. Both reject the minimum option. A verifier that requires freshness must enforce the schema 2 invocation.

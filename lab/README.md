@@ -77,7 +77,7 @@ With both guests off, run `python3 lab/vm.py compare --exercise`. This requires 
 
 After a complete match, the launcher creates a disposable third directory from the export. It replaces the first sorted EFI file with inert text, removes the second and adds a text fixture named BW-LAB-ADDED.efi. Neither QCOW2 disk nor the original exports are modified. No fixture is executed.
 
-The launcher reviews the modified inventory and creates a test-only [approval catalog](../docs/SCANNER.md#select-an-approved-version) for both versions. It selects the new version, deliberately pairs the new manifest with the old ID, then selects the original version against the untouched export. This simulates a rollback without changing the guest. The locally generated catalog and its digest are fixtures only.
+The launcher reviews the modified inventory and creates two test-only [approval catalogs](../docs/SCANNER.md#reject-stale-catalogs). Generation 1 lists the original version. Generation 2 lists both versions. The launcher keeps the minimum at 2, selects the update and checks that pairing its manifest with the old ID fails. It then verifies that the original manifest fails with the stale catalog and its correct digest, but passes against the untouched export with the current catalog. This simulates an authorized rollback without changing the guest.
 
 For the final scan, the launcher copies the removed file into a new directory named `BW-LAB-Δ` in the disposable tree. The scanner only accepts ASCII paths, so it skips this directory and reports incomplete coverage. The unobserved original path must now be UNKNOWN. All other verdicts must stay the same.
 
@@ -90,10 +90,11 @@ With eight original files, expect these reports in the same directory.
 | `review.json` | 1 | complete | Same changes as exercise.json |
 | `update.json` | 0 | complete | 8 MATCH against the new version |
 | `wrong-version.json` | 2 | incomplete | Manifest digest mismatch, no findings |
+| `stale-catalog.json` | 2 | incomplete | Generation 1 below minimum 2, no findings |
 | `rollback.json` | 0 | complete | 8 MATCH against the original version |
 | `incomplete.json` | 2 | incomplete | 6 MATCH, 1 CHANGED, 1 UNKNOWN, 1 ADDED |
 
-The launcher prints `PASS: complete and incomplete scans, update and rollback verified` only after all checks pass. The `wrong-version` and `lab-incomplete` results are expected. To run the same checks on small text fixtures without a VM, run `cargo build --locked` and `python3 lab/test_compare.py -v` from the repository root.
+The launcher prints `PASS: scans, update, stale catalog rejection and rollback verified` only after all checks pass. The incomplete results for `wrong-version`, `stale-catalog` and `lab-incomplete` are expected. To run the same checks on small text fixtures without a VM, run `cargo build --locked` and `python3 lab/test_compare.py -v` from the repository root.
 
 ## UEFI diagnostics
 

@@ -37,7 +37,12 @@ class ExerciseTests(unittest.TestCase):
             for name, version in (("update", "lab-update"), ("rollback", "demo")):
                 report = json.loads((work / f"{name}.json").read_bytes())
                 self.assertEqual(report["baseline"], version)
+                self.assertEqual(report["catalog_generation"], 2)
+                self.assertEqual(report["min_catalog_generation"], 2)
                 self.assertEqual([f["verdict"] for f in report["findings"]], ["MATCH"] * 3)
+            stale = json.loads((work / "stale-catalog.json").read_bytes())
+            self.assertEqual(stale["findings"], [])
+            self.assertEqual(stale["errors"], ["catalog generation 1 is below minimum 2"])
             rejected = json.loads((work / "wrong-version.json").read_bytes())
             self.assertEqual(rejected["findings"], [])
             self.assertEqual(rejected["errors"], ["manifest digest mismatch"])
@@ -155,8 +160,8 @@ class ApprovalTests(unittest.TestCase):
         self.entry = {"id": "v1", "manifest_sha256": self.pin}
         self.write_catalog([self.entry])
 
-    def write_catalog(self, entries, schema=1):
-        data = json.dumps({"schema": schema, "baselines": entries}).encode()
+    def write_catalog(self, entries, schema=1, **fields):
+        data = json.dumps({"schema": schema, "baselines": entries, **fields}).encode()
         self.catalog.write_bytes(data)
         self.digest = hashlib.sha256(data).hexdigest()
 
@@ -164,9 +169,10 @@ class ApprovalTests(unittest.TestCase):
         return subprocess.run([CLI, "review", "--manifest", self.manifest, "--candidate",
                                self.candidate, *args], capture_output=True, timeout=10)
 
-    def check_review(self, error=None, selected="v1"):
+    def check_review(self, error=None, selected="v1", minimum=None):
+        options = () if minimum is None else ("--min-catalog-generation", str(minimum))
         result = self.invoke("--approvals", self.catalog, "--approvals-sha256", self.digest,
-                             "--baseline-id", selected)
+                             "--baseline-id", selected, *options)
         self.assertEqual(result.returncode, 2 if error else 0, result.stdout or result.stderr)
         report = json.loads(result.stdout)
         if error:
@@ -178,6 +184,49 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(report["manifest_sha256"].lower(), self.pin)
             self.assertEqual(report["approvals_sha256"], self.digest)
             self.assertEqual(report["candidate"], "v2")
+            if minimum is None:
+                self.assertNotIn("catalog_generation", report)
+                self.assertNotIn("min_catalog_generation", report)
+            else:
+                self.assertEqual(report["min_catalog_generation"], minimum)
+                self.assertEqual(report["catalog_generation"],
+                                 json.loads(self.catalog.read_bytes())["generation"])
+
+    def test_equal_or_newer_generation(self):
+        self.write_catalog([self.entry], schema=2, generation=10)
+        self.check_review(minimum=10)
+        self.check_review(minimum=9)
+
+    def test_stale_catalog_rejected_before_reading_manifests(self):
+        self.write_catalog([self.entry], schema=2, generation=9)
+        self.manifest.unlink()
+        self.candidate.unlink()
+        self.check_review("generation 9 is below minimum 10", minimum=10)
+
+    def test_pin_checked_before_generation(self):
+        self.write_catalog([self.entry], schema=2, generation=1)
+        self.catalog.write_bytes(self.catalog.read_bytes() + b"\n")
+        self.check_review("approval catalog digest mismatch", minimum=2)
+
+    def test_generation_cannot_be_silently_ignored(self):
+        self.check_review("schema 1 catalog has no generation", minimum=1)
+        self.write_catalog([self.entry], schema=1, generation=2)
+        self.check_review("invalid approval catalog")
+        self.write_catalog([self.entry], schema=2, generation=2)
+        self.check_review("requires --min-catalog-generation")
+
+    def test_invalid_generations(self):
+        for value in (0, -1, None, "3", 1.5, True, 2**64):
+            with self.subTest(value=value):
+                self.write_catalog([self.entry], schema=2, generation=value)
+                self.check_review("invalid approval catalog", minimum=1)
+        self.write_catalog([self.entry], schema=2, generation=1)
+        for value in ("0", "-1", "3.5", str(2**64)):
+            with self.subTest(minimum=value):
+                result = self.invoke("--approvals", self.catalog, "--approvals-sha256", self.digest,
+                                     "--baseline-id", "v1", "--min-catalog-generation", value)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
 
     def test_select_by_exact_id(self):
         self.write_catalog([{"id": "another", "manifest_sha256": "0" * 64},
@@ -209,7 +258,7 @@ class ApprovalTests(unittest.TestCase):
         self.write_catalog([])
         self.check_review("empty approval catalog")
         self.write_catalog([self.entry], schema=2)
-        self.check_review("invalid or empty")
+        self.check_review("invalid approval catalog schema or generation", minimum=1)
 
     def test_catalog_size_limit(self):
         self.catalog.write_bytes(b" " * (1024 * 1024 + 1))
@@ -221,7 +270,8 @@ class ApprovalTests(unittest.TestCase):
         digest = ("--approvals-sha256", self.digest)
         version = ("--baseline-id", "v1")
         for args in ((), catalog + digest, catalog + version, version + digest,
-                     direct + catalog + digest + version, direct + version, direct + digest):
+                     direct + catalog + digest + version, direct + version, direct + digest,
+                     direct + ("--min-catalog-generation", "2")):
             with self.subTest(args=args):
                 result = self.invoke(*args)
                 self.assertEqual(result.returncode, 2)
