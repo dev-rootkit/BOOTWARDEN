@@ -23,4 +23,6 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **Phase 3 / BW-ESP** — Operator confirmed the release build and initial guestfish comparison on Kali. Baseline vs restored reported complete coverage and eight MATCH results. The operator also confirmed the expected [controlled change results](../lab/README.md#verify-change-detection) on an exported copy. Six matched, one changed, one was missing and one was added. Incomplete coverage remains a separate validation case.
 
-- **BW-POL** — Initial Linux host run returned five readable observations. Optional hardened profile added for configuration comparison. Profile execution pending validation.
+- **BW-POL** — Initial Linux host run returned five readable observations. Optional hardened profile added for configuration comparison. The operator confirmed four deviations and zero unknown rules on the lab host. This describes the selected configuration profile only.
+
+- **BW-TRUST** — Read-only runtime store inventory added. Linux validation pending.

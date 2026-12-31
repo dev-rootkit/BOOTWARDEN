@@ -1,5 +1,6 @@
 //! Offline comparison of stable, read-only ESP copies.
 mod policy;
+mod trust;
 
 use clap::Parser;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,12 @@ use walkdir::WalkDir;
 
 #[derive(Parser)]
 enum Cli {
+    /// Inventory visible runtime EFI signature lists on this Linux host.
+    Trust {
+        /// Include SHA-256 fingerprints of individual X.509 entries.
+        #[arg(long)]
+        details: bool,
+    },
     /// Report read-only Linux policy observations for the running host.
     Policy {
         /// Opt in to evaluation against a named policy.
@@ -153,6 +160,7 @@ fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
+        Cli::Trust { details } => Ok(trust::report(details)),
         Cli::Policy { profile } => Ok(policy::report(profile)),
         Cli::Inventory { root, id } => {
             if id.trim().is_empty() { return Err("empty inventory ID".into()); }
