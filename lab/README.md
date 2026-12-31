@@ -70,3 +70,11 @@ The first command is needed only if guestfish is missing. Run the comparison as 
 BootWarden inventories baseline and scans restored. Each completed run writes baseline.json and scan.json in a fresh lab/reports/restore-* directory. These files are ignored by Git. Exit 0 means matching inventories, 1 means differences, 2 means incomplete. For this Debian setup expect eight MATCH findings. Compare the count as well as the verdicts.
 
 This only checks reproducibility between two related copies. A shared modification can match. The manifest digest is derived locally for this experiment and is not independent approval.
+
+## Verify change detection
+
+With both guests off, run `python3 lab/vm.py compare --exercise`. This requires the same build and guestfish installation as compare. A nonmatching or incomplete initial scan stops the exercise.
+
+After a complete match, the launcher creates a disposable third directory from the export. It replaces the first sorted EFI file with inert text, removes the second and adds a text fixture named BW-LAB-ADDED.efi. Neither QCOW2 disk nor the original exports are modified. No fixture is executed.
+
+The scanner should exit 1 for the modified directory. The launcher checks complete coverage, every path and verdict, and exits 0 on success. With eight original files expect six MATCH, one CHANGED, one MISSING and one ADDED. See scan.json and exercise.json in the same report directory. This checks file differences only.

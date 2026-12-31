@@ -156,7 +156,9 @@ def main():
     setup.add_argument("--kali-only", action="store_true",
                        help="use only Kali Rolling for this transaction")
     setup.add_argument("--with-guestfish", action="store_true")
-    sub.add_parser("compare")
+    comparison = sub.add_parser("compare")
+    comparison.add_argument("--exercise", action="store_true",
+                            help="verify change detection on a disposable directory copy")
     for name in ("check", "init", "snapshot", "restore"):
         sub.add_parser(name)
     run = sub.add_parser("run")
@@ -183,7 +185,7 @@ def main():
             raise SystemExit("Lab busy. Shut down the guest before copying state.")
         if args.action == "compare":
             from compare import run_comparison
-            raise SystemExit(run_comparison(base, clone))
+            raise SystemExit(run_comparison(base, clone, args.exercise))
         if args.action == "init":
             create(live)
         elif args.action == "snapshot":

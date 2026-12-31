@@ -42,7 +42,53 @@ def export(vm, root):
         raise ValueError("Partition 1 lacks an EFI directory. Check lab layout.")
 
 
-def compare(base, clone):
+def scan(cli, root, manifest, pin, source, collected, output):
+    result = sp.run([cli, "scan", "--root", root, "--manifest", manifest,
+                     "--manifest-sha256", pin, "--source", source,
+                     "--collected-at", collected], stdout=sp.PIPE)
+    report = json.loads(result.stdout)
+    output.write_bytes(result.stdout)
+    counts = Counter(f["verdict"] for f in report["findings"])
+    print(source, "|", report["coverage"], "|", dict(counts))
+    print(output)
+    return result.returncode, report
+
+
+def verify_changes(cli, work, manifest, pin, collected, out, clean):
+    # Derive all write targets from local directory entries, never report paths.
+    scratch = work / "exercise"
+    shutil.copytree(work / "snapshot", scratch)
+    files = sorted(p for p in scratch.rglob("*")
+                   if p.is_file() and p.name.lower().endswith(".efi"))
+    if len(files) < 2:
+        raise ValueError("Need at least two EFI files for the comparison")
+    changed, missing = files[:2]
+    added = scratch / "BW-LAB-ADDED.efi"
+    if any(p.name.lower() == added.name.lower() for p in scratch.iterdir()):
+        raise ValueError("Reserved fixture name already present")
+
+    expected = {p.relative_to(scratch).as_posix().lower(): "MATCH" for p in files}
+    if (clean["coverage"] != "complete" or len(clean["findings"]) != len(files)
+            or {f["path"].lower(): f["verdict"] for f in clean["findings"]} != expected):
+        raise ValueError("Initial comparison must cover all files and match")
+
+    changed.write_bytes(b"BootWarden inert replacement, no executable code")
+    missing.unlink()
+    added.write_bytes(b"BootWarden inert addition")
+    for path, state in ((changed, "CHANGED"), (missing, "MISSING"), (added, "ADDED")):
+        expected[path.relative_to(scratch).as_posix().lower()] = state
+
+    code, report = scan(cli, scratch, manifest, pin, "lab-exercise", collected,
+                        out / "exercise.json")
+    actual = {f["path"].lower(): f["verdict"] for f in report["findings"]}
+    if (code != 1 or report["coverage"] != "complete" or report["errors"]
+            or len(report["findings"]) != len(expected) or actual != expected):
+        raise ValueError("Unexpected exercise results. Inspect exercise.json")
+    print("PASS: all paths and verdicts verified")
+    return 0
+
+
+def compare(base, clone, exercise=False):
     lab = Path(__file__).resolve().parent
     cli = lab.parent / "target/release/bootwarden"
     if not cli.is_file():
@@ -64,23 +110,20 @@ def compare(base, clone):
         manifest.write_bytes(ref.stdout)
         # Reproducibility check only. Neither disk is an independent trust anchor.
         pin = hashlib.sha256(ref.stdout).hexdigest()
-        result = sp.run([cli, "scan", "--root", work / "snapshot",
-                         "--manifest", manifest, "--manifest-sha256", pin,
-                         "--source", "lab-restored", "--collected-at", collected],
-                        stdout=sp.PIPE)
-        report = json.loads(result.stdout)
-        counts = Counter(f["verdict"] for f in report["findings"])
         out = Path(tempfile.mkdtemp(prefix="restore-", dir=reports))
         (out / "baseline.json").write_bytes(ref.stdout)
-        (out / "scan.json").write_bytes(result.stdout)
-        print("Lab comparison only |", report["coverage"], "|", dict(counts))
-        print(out / "scan.json")
-        return result.returncode
+        code, report = scan(cli, work / "snapshot", manifest, pin, "lab-restored",
+                            collected, out / "scan.json")
+        if exercise and code == 0:
+            return verify_changes(cli, work, manifest, pin, collected, out, report)
+        if exercise:
+            print("Exercise skipped because the initial scan did not match.")
+        return code
 
 
-def run_comparison(base, clone):
+def run_comparison(base, clone, exercise=False):
     try:
-        return compare(base, clone)
+        return compare(base, clone, exercise)
     except (ValueError, tarfile.TarError, OSError, sp.CalledProcessError) as exc:
         print(f"Comparison incomplete: {exc}")
         return 2
