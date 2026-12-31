@@ -1,6 +1,6 @@
 # BOOTWARDEN / Roadmap
 
-Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 restore observed. Phase 3 lab checks passed on Kali. Phase 4 UEFI diagnostics in progress. The estimated weeks are planning targets.
+Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 restore observed. Phase 3 lab checks passed on Kali. Phase 4 UEFI diagnostics passed in QEMU on Kali and GitHub Actions. The estimated weeks are planning targets.
 
 | Phase | Weeks | Exit criterion |
 |---|---|---|
@@ -23,7 +23,7 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **Phase 3 / BW-ESP** - The operator reported PASS for [the complete exercise](../lab/README.md#verify-change-detection) on Kali. The initial comparison matched eight files. The controlled change yielded six matches, one changed, one missing and one added. The incomplete scan replaced MISSING with UNKNOWN and preserved the other verdicts.
 
-- **Phase 4 / BW-PRE** - [UEFI diagnostics](../lab/README.md#uefi-diagnostics) run in a separate disposable OVMF guest. Kali confirmation is pending.
+- **Phase 4 / BW-PRE** - The operator confirmed that [UEFI diagnostics](../lab/README.md#uefi-diagnostics) passed in the disposable OVMF guest on Kali with 10 configuration table entries. The [GitHub Actions run](https://github.com/dev-rootkit/BOOTWARDEN/actions/runs/53033826373) reported 11. Both guests produced complete reports. The count alone cannot identify which entries differed.
 
 - **BW-POL** — Initial Linux host run returned five readable observations. Optional hardened profile added for configuration comparison. The operator confirmed four deviations and zero unknown rules on the lab host. This describes the selected configuration profile only.
 

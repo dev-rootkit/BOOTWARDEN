@@ -102,4 +102,4 @@ The host needs GitHub access for a temporary sparse checkout of the EDK II heade
 
 The launcher reads the serial console for up to 60 seconds. A complete report starts with `BW-PRE X64`, lists the firmware vendor, UEFI major and minor revision fields, firmware revision and configuration table count, and ends with `BW-PRE END`. The two UEFI fields are printed as decimal integers. The launcher stops the guest and removes the temporary build and guest files.
 
-`PASS: UEFI environment report verified` confirms that the application ran and emitted all fields. The values come from the guest system table. Firmware authenticity and Secure Boot enforcement remain unverified.
+`PASS: UEFI environment report verified` confirms that the application ran and emitted all fields. The values come from the guest system table. The launcher checks that `Configuration tables` contains a decimal count. It has no fixed target count. Firmware authenticity and Secure Boot enforcement remain unverified.
