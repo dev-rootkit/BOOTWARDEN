@@ -24,7 +24,7 @@ The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [R
 
 [bootwarden trust](docs/TRUST.md) inventories visible EFI signature lists and optional certificate fingerprints.
 
-[bootwarden pcr](docs/PCR.md) compares local SHA-256 PCRs 4 and 7 with the firmware event log.
+[bootwarden pcr](docs/PCR.md) compares SHA-256 PCRs 4 and 7 with the firmware event log, using live readings or an [offline capture](docs/PCR.md#offline-replay).
 
 [BW-PRE](lab/README.md#uefi-diagnostics) reports the UEFI environment in a disposable QEMU guest.
 

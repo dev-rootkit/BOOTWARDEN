@@ -16,10 +16,13 @@ use walkdir::WalkDir;
 
 #[derive(Parser)]
 enum Cli {
-    #[command(about = "Compare SHA-256 PCRs 4 and 7 with the current firmware event log")]
+    #[command(about = "Compare SHA-256 PCRs 4 and 7 with a live or saved firmware event log")]
     Pcr {
         #[arg(long, help = "Read a binary event log from this boot on stdin")]
         log_stdin: bool,
+        #[arg(long, value_name = "DIR", conflicts_with = "log_stdin",
+              help = "Read binary_bios_measurements, pcr4.sha256 and pcr7.sha256 from one directory")]
+        offline: Option<PathBuf>,
     },
     #[command(about = "Inventory visible runtime EFI signature lists on this Linux host")]
     Trust {
@@ -229,7 +232,7 @@ fn compare(expected: &Index, observed: &Index, evidence: Evidence) -> (u8, Vec<V
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
-        Cli::Pcr { log_stdin } => Ok(pcr::report(log_stdin)),
+        Cli::Pcr { log_stdin, offline } => Ok(pcr::report(log_stdin, offline.as_deref())),
         Cli::Trust { details, summary } => Ok(trust::report(details, summary)),
         Cli::Policy { profile } => Ok(policy::report(profile)),
         Cli::Inventory { root, id } => {

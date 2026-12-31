@@ -3,6 +3,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read};
+use std::path::Path;
 
 const LOG: &str = "/sys/kernel/security/tpm0/binary_bios_measurements";
 const LIMIT: u64 = 32 * 1024 * 1024;
@@ -39,7 +40,7 @@ impl<'a> Cursor<'a> {
 struct Register {
     value: [u8; 32],
     count: usize,
-    gap: bool,
+    missing_sha256: usize,
 }
 
 fn replay(bytes: &[u8]) -> Result<[Register; 2], &'static str> {
@@ -107,7 +108,7 @@ fn replay(bytes: &[u8]) -> Result<[Register; 2], &'static str> {
             slot.value.copy_from_slice(&next);
             slot.count += 1;
         } else {
-            slot.gap = true;
+            slot.missing_sha256 += 1;
         }
     }
     Ok(registers)
@@ -125,11 +126,29 @@ fn load(input: impl Read) -> Result<[Register; 2], String> {
     replay(&data).map_err(str::to_owned)
 }
 
-fn read_pcr(index: u8) -> Result<String, String> {
-    let path = format!("/sys/class/tpm/tpm0/pcr-sha256/{index}");
-    let text = fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+fn open_saved(dir: &Path, name: &str) -> Result<fs::File, String> {
+    let path = dir.join(name);
+    let metadata = fs::symlink_metadata(&path).map_err(|e| format!("{name}: {e}"))?;
+    if !metadata.is_file() {
+        return Err(format!("{name}: expected a regular file"));
+    }
+    fs::File::open(path).map_err(|e| format!("{name}: {e}"))
+}
+
+fn read_pcr(index: u8, offline: Option<&Path>) -> Result<String, String> {
+    let (path, file) = if let Some(dir) = offline {
+        let name = format!("pcr{index}.sha256");
+        let file = open_saved(dir, &name)?;
+        (name, file)
+    } else {
+        let path = format!("/sys/class/tpm/tpm0/pcr-sha256/{index}");
+        let file = fs::File::open(&path).map_err(|e| format!("{path}: {e}"))?;
+        (path, file)
+    };
+    let mut text = String::new();
+    file.take(129).read_to_string(&mut text).map_err(|e| format!("{path}: {e}"))?;
     let hex = text.trim();
-    if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if text.len() > 128 || hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(format!("{path}: unexpected PCR format"));
     }
     Ok(hex.to_ascii_lowercase())
@@ -163,16 +182,18 @@ fn open_error(error: io::Error) -> String {
     format!("{LOG}: {error}")
 }
 
-pub fn report(log_stdin: bool) -> (u8, Value) {
-    let replayed = if log_stdin {
-        load(io::stdin().lock())
+pub fn report(log_stdin: bool, offline: Option<&Path>) -> (u8, Value) {
+    let (source, replayed) = if let Some(dir) = offline {
+        ("offline", open_saved(dir, "binary_bios_measurements").and_then(load))
+    } else if log_stdin {
+        ("stdin", load(io::stdin().lock()))
     } else {
-        fs::File::open(LOG).map_err(open_error).and_then(load)
+        (LOG, fs::File::open(LOG).map_err(open_error).and_then(load))
     };
     let mut code = 0u8;
     let mut checks = Vec::new();
     for (pos, index) in [4u8, 7].into_iter().enumerate() {
-        let observed = read_pcr(index);
+        let observed = read_pcr(index, offline);
         let mut check = json!({"pcr": index, "verdict": "UNKNOWN", "pcr_read": observed.is_ok()});
         if let Err(e) = &observed {
             check["read_error"] = json!(e);
@@ -180,7 +201,8 @@ pub fn report(log_stdin: bool) -> (u8, Value) {
         if let Ok(regs) = &replayed {
             let reg = &regs[pos];
             check["extensions"] = json!(reg.count);
-            if reg.gap {
+            check["missing_sha256"] = json!(reg.missing_sha256);
+            if reg.missing_sha256 > 0 {
                 check["reason"] = json!("event missing SHA-256 digest");
             } else if reg.count == 0 {
                 check["reason"] = json!("no extending events for this PCR");
@@ -206,8 +228,8 @@ pub fn report(log_stdin: bool) -> (u8, Value) {
     }
     (code, json!({
         "schema": 1, "component": "BW-PCR", "bank": "sha256",
-        "interfaces": diagnostics(),
-        "log_source": if log_stdin { "stdin" } else { LOG },
+        "interfaces": if offline.is_some() { Value::Null } else { diagnostics() },
+        "log_source": source,
         "log_error": replayed.err(), "checks": checks,
         "coverage": if code == 2 { "incomplete" } else { "complete" }
     }))
