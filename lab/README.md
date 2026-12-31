@@ -55,3 +55,18 @@ Repeat the guest checks. Compare the inventory with the saved copy. This verifie
 ## State ownership
 
 The launcher manages lab/state/live, baseline and restored. Each contains the disk, OVMF code, writable UEFI variables and TPM state. Only use the launcher for these guests. Snapshot and restore are full offline copies, refuse existing destinations and need additional disk space. Never run the original and restored identity concurrently. Keep VM state private. No host ESP, physical disk or physical TPM is passed through.
+
+## Phase 3 / Compare the restored ESP
+
+Run from the repository root on Kali with both guests powered off. Use only the lab's own images. The Debian layout must have its FAT ESP on partition 1. The release binary must exist in target/release.
+
+```sh
+python3 lab/vm.py setup --kali-only --with-guestfish
+python3 lab/vm.py compare
+```
+
+The first command is needed only if guestfish is missing. Run the comparison as your desktop user. The launcher holds the same lab lock used during guest execution. It asks guestfish to open each local QCOW2 read-only and export the first partition into a private temporary directory. The guest's /dev/vda1 appears as /dev/sda1 in the appliance. No guest filesystem is mounted on the host.
+
+BootWarden inventories baseline and scans restored. Each completed run writes baseline.json and scan.json in a fresh lab/reports/restore-* directory. These files are ignored by Git. Exit 0 means matching inventories, 1 means differences, 2 means incomplete. For this Debian setup expect eight MATCH findings. Compare the count as well as the verdicts.
+
+This only checks reproducibility between two related copies. A shared modification can match. The manifest digest is derived locally for this experiment and is not independent approval.

@@ -18,15 +18,16 @@ PACKAGES = "qemu-system-x86 qemu-system-gui qemu-utils ovmf swtpm".split()
 KALI_KEY = Path("/usr/share/keyrings/kali-archive-keyring.gpg")
 
 
-def install(options):
+def install(options, packages):
     apt = ["sudo", "apt-get", "-o", "Acquire::Retries=3", *options]
     sp.run([*apt, "-o", "APT::Update::Error-Mode=any", "update"], check=True)
-    sp.run([*apt, "--no-remove", "install", *PACKAGES], check=True)
+    sp.run([*apt, "--no-remove", "install", *packages], check=True)
 
 
-def setup_packages(kali_only):
+def setup_packages(kali_only, with_guestfish=False):
+    packages = PACKAGES + (["guestfish"] if with_guestfish else [])
     if not kali_only:
-        install([])
+        install([], packages)
         return
     if not KALI_KEY.is_file():
         raise SystemExit(f"Missing {KALI_KEY}. Check kali-archive-keyring.")
@@ -46,7 +47,7 @@ def setup_packages(kali_only):
             "-o", "Dir::Etc::sourceparts=-",
             "-o", "APT::Get::List-Cleanup=false",
             "-o", "Acquire::IndexTargets::deb::Contents-deb::DefaultEnabled=false",
-        ])
+        ], packages)
 
 
 def check():
@@ -154,6 +155,8 @@ def main():
     setup = sub.add_parser("setup")
     setup.add_argument("--kali-only", action="store_true",
                        help="use only Kali Rolling for this transaction")
+    setup.add_argument("--with-guestfish", action="store_true")
+    sub.add_parser("compare")
     for name in ("check", "init", "snapshot", "restore"):
         sub.add_parser(name)
     run = sub.add_parser("run")
@@ -164,7 +167,7 @@ def main():
     if sys.platform != "linux" or platform.machine() != "x86_64" or os.geteuid() == 0:
         raise SystemExit("Run as a regular Linux x86-64 desktop user.")
     if args.action == "setup":
-        setup_packages(args.kali_only)
+        setup_packages(args.kali_only, args.with_guestfish)
     if args.action in ("setup", "check"):
         check()
         return
@@ -178,6 +181,9 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise SystemExit("Lab busy. Shut down the guest before copying state.")
+        if args.action == "compare":
+            from compare import run_comparison
+            raise SystemExit(run_comparison(base, clone))
         if args.action == "init":
             create(live)
         elif args.action == "snapshot":
