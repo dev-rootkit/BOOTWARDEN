@@ -16,7 +16,11 @@ use walkdir::WalkDir;
 #[derive(Parser)]
 enum Cli {
     /// Report read-only Linux policy observations for the running host.
-    Policy,
+    Policy {
+        /// Opt in to evaluation against a named policy.
+        #[arg(long, value_enum)]
+        profile: Option<policy::Profile>,
+    },
     /// Print a candidate inventory to stdout. Never approves a baseline.
     Inventory {
         #[arg(long)]
@@ -149,7 +153,7 @@ fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
-        Cli::Policy => Ok(policy::report()),
+        Cli::Policy { profile } => Ok(policy::report(profile)),
         Cli::Inventory { root, id } => {
             if id.trim().is_empty() { return Err("empty inventory ID".into()); }
             let (index, errors) = collect(&root);
