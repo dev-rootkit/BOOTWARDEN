@@ -26,6 +26,8 @@ The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [R
 
 [bootwarden pcr](docs/PCR.md) compares local SHA-256 PCRs 4 and 7 with the firmware event log.
 
+[BW-PRE](lab/README.md#uefi-diagnostics) reports the UEFI environment in a disposable QEMU guest.
+
 ### BW-002 / Run the lab
 
 ```sh

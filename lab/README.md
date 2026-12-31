@@ -88,3 +88,18 @@ With eight original files, expect these reports in the same directory.
 | `incomplete.json` | 2 | incomplete | 6 MATCH, 1 CHANGED, 1 UNKNOWN, 1 ADDED |
 
 The launcher exits 0 only after verifying all three scans, including the path error that caused incomplete coverage. To run the same checks on small text fixtures without a VM, run `cargo build` and `python3 -m unittest discover -s lab` from the repository root.
+
+## UEFI diagnostics
+
+Run on Linux x86-64 from the repository root. Install missing packages once, then run the test as a regular user.
+
+```sh
+sudo apt-get install git clang lld qemu-system-x86 ovmf
+python3 lab/uefi.py
+```
+
+The host needs GitHub access for a temporary sparse checkout of the EDK II headers. The launcher checks the pinned revision of `edk2-stable202505` and builds the C application with Clang and LLD. QEMU uses software emulation, no network, a private copy of the OVMF variable template and a read-only FAT volume. The existing Debian disks, TPM state and host ESP are outside the guest.
+
+The launcher reads the serial console for up to 60 seconds. A complete report starts with `BW-PRE X64`, lists the firmware vendor, UEFI major and minor revision fields, firmware revision and configuration table count, and ends with `BW-PRE END`. The two UEFI fields are printed as decimal integers. The launcher stops the guest and removes the temporary build and guest files.
+
+`PASS: UEFI environment report verified` confirms that the application ran and emitted all fields. The values come from the guest system table. Firmware authenticity and Secure Boot enforcement remain unverified.
