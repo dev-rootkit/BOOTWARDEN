@@ -15,6 +15,40 @@ ROOT = Path(__file__).resolve().parent / "state"
 PACKAGES = "qemu-system-x86 qemu-system-gui qemu-utils ovmf swtpm".split()
 
 
+KALI_KEY = Path("/usr/share/keyrings/kali-archive-keyring.gpg")
+
+
+def install(options):
+    apt = ["sudo", "apt-get", "-o", "Acquire::Retries=3", *options]
+    sp.run([*apt, "-o", "APT::Update::Error-Mode=any", "update"], check=True)
+    sp.run([*apt, "--no-remove", "install", *PACKAGES], check=True)
+
+
+def setup_packages(kali_only):
+    if not kali_only:
+        install([])
+        return
+    if not KALI_KEY.is_file():
+        raise SystemExit(f"Missing {KALI_KEY}. Check kali-archive-keyring.")
+    # Keep the same source selection for update and install. The file contains
+    # only a public archive URL and must be readable by the _apt sandbox.
+    with tempfile.TemporaryDirectory(prefix="bw-apt-", dir="/tmp") as tmp:
+        source = Path(tmp) / "kali.list"
+        source.write_text(
+            f"deb [arch=amd64 signed-by={KALI_KEY}] "
+            "https://kali.download/kali kali-rolling main contrib non-free non-free-firmware\n",
+            encoding="ascii",
+        )
+        source.chmod(0o644)
+        source.parent.chmod(0o711)
+        install([
+            "-o", f"Dir::Etc::sourcelist={source}",
+            "-o", "Dir::Etc::sourceparts=-",
+            "-o", "APT::Get::List-Cleanup=false",
+            "-o", "Acquire::IndexTargets::deb::Contents-deb::DefaultEnabled=false",
+        ])
+
+
 def check():
     problems = []
     for tool in ("qemu-system-x86_64", "qemu-img", "swtpm"):
@@ -117,7 +151,10 @@ def boot(vm, iso, network, lock):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
-    for name in ("setup", "check", "init", "snapshot", "restore"):
+    setup = sub.add_parser("setup")
+    setup.add_argument("--kali-only", action="store_true",
+                       help="use only Kali Rolling for this transaction")
+    for name in ("check", "init", "snapshot", "restore"):
         sub.add_parser(name)
     run = sub.add_parser("run")
     run.add_argument("--iso", type=Path)
@@ -127,8 +164,7 @@ def main():
     if sys.platform != "linux" or platform.machine() != "x86_64" or os.geteuid() == 0:
         raise SystemExit("Run as a regular Linux x86-64 desktop user.")
     if args.action == "setup":
-        sp.run(["sudo", "apt-get", "update"], check=True)
-        sp.run(["sudo", "apt-get", "install", *PACKAGES], check=True)
+        setup_packages(args.kali_only)
     if args.action in ("setup", "check"):
         check()
         return

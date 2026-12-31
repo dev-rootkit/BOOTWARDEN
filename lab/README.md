@@ -9,6 +9,18 @@ python3 lab/vm.py init
 
 Setup refreshes apt metadata, requests QEMU, GTK, qemu-img, OVMF and swtpm, then checks the session. Repeat checks with `python3 lab/vm.py check`. If KVM access fails, inspect `id` and the ACL for /dev/kvm. Do not run QEMU as root.
 
+### Kali Rolling recovery
+
+If unrelated APT sources block the update, run this from the checkout on Kali Rolling amd64 only.
+
+```sh
+python3 lab/vm.py setup --kali-only && python3 lab/vm.py init
+```
+
+This selects the Kali Rolling archive over HTTPS for both APT commands with the installed Kali keyring. It retries downloads and leaves system source files and other repositories' package lists in place. It cannot repair those repositories or guarantee network access. The temporary source file is removed on exit. Both setup modes stop on index errors and refuse package removals.
+
+### Guest installation
+
 Download and [verify](https://www.debian.org/CD/verify) the [Debian amd64 netinst ISO](https://www.debian.org/download) outside the repository. Substitute its actual path below.
 
 ```sh
