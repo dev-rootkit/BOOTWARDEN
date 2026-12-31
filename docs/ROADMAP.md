@@ -27,4 +27,4 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **BW-TRUST** — Kali build and partial inventory confirmed. One dbx payload parsed with 222 SHA-256 entries. PK, KEK, db and MokListRT were not visible. No conclusions about revocation freshness or enrollment history. Compact output confirmed on Kali. The EFI variable directory was nonempty and the MOK table path was not visible.
 
-- **BW-PCR** — Initial SHA-256 replay for PCR 4 and 7. Hardware validation pending.
+- **BW-PCR** — Kali host validation confirmed by the operator. Direct event log access was denied. With a privileged reader piping the same-boot log to the unprivileged scanner, both SHA-256 PCR 4 and PCR 7 returned MATCH. This demonstrates local log consistency for this boot only.

@@ -157,11 +157,18 @@ fn diagnostics() -> Value {
     })
 }
 
+fn open_error(error: io::Error) -> String {
+    if error.kind() == io::ErrorKind::PermissionDenied {
+        return format!("{LOG}: {error}. Read the same-boot log with sudo cat and pipe it to unprivileged bootwarden pcr --log-stdin");
+    }
+    format!("{LOG}: {error}")
+}
+
 pub fn report(log_stdin: bool) -> (u8, Value) {
     let replayed = if log_stdin {
         load(io::stdin().lock())
     } else {
-        fs::File::open(LOG).map_err(|e| format!("{LOG}: {e}")).and_then(load)
+        fs::File::open(LOG).map_err(open_error).and_then(load)
     };
     let mut code = 0u8;
     let mut checks = Vec::new();
@@ -210,6 +217,14 @@ pub fn report(log_stdin: bool) -> (u8, Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_permission_errors_suggest_a_privileged_reader() {
+        let denied = open_error(io::Error::from(io::ErrorKind::PermissionDenied));
+        let absent = open_error(io::Error::from(io::ErrorKind::NotFound));
+        assert!(denied.contains("--log-stdin"));
+        assert!(!absent.contains("--log-stdin"));
+    }
 
     fn sample() -> Vec<u8> {
         let mut spec = b"Spec ID Event03\0".to_vec();
