@@ -14,7 +14,7 @@
 [![Ghidra](https://img.shields.io/badge/Ghidra-FF6B6B?logo=nsa&logoColor=white)](https://ghidra-sre.org/)
 [![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=github-actions&logoColor=white)](https://github.com/features/actions)
 [![Kali Linux](https://img.shields.io/badge/Kali_Linux-557C94?logo=kali-linux&logoColor=white)](https://www.kali.org/)
-[![Platform](https://img.shields.io/badge/platform-UEFI%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)]()
+[![Platform](https://img.shields.io/badge/platform-UEFI%20%7C%20Linux%20%7C%20-lightgrey.svg)]()
 [![Status](https://img.shields.io/badge/status-active%20development-yellow.svg)]()
 
 ---
