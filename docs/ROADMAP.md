@@ -1,6 +1,6 @@
 # BOOTWARDEN / Roadmap
 
-Linux x86-64 first. The estimated weeks are planning targets.
+Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 begins with a laboratory restore. The estimated weeks are planning targets.
 
 | Phase | Weeks | Exit criterion |
 |---|---|---|

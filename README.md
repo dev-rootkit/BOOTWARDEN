@@ -18,7 +18,7 @@
 
 ## Overview
 
-BootWarden is in Phase 0. The first experiment compares a known file in two temporary directory trees. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
+The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The first experiment compares a known file in two temporary directory trees. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
 
 ### BW-002 / Run the lab
 
@@ -78,4 +78,4 @@ flowchart TD
 
 ## Status
 
-[Roadmap](docs/ROADMAP.md) · Linux only. No live bootkit detection or firmware coverage has been validated.
+[Threat model](docs/THREAT_MODEL.md) · [Roadmap](docs/ROADMAP.md) · Linux only. No live bootkit detection or firmware coverage has been validated.
