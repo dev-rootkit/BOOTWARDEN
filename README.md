@@ -97,5 +97,7 @@ flowchart TD
     E --> L["SPI Flash"]
     E --> M["LogoFAIL"]
 ```
-🚧 Status
+
+## 🚧 Status
+
 Active development. Checks are based on publicly documented bootkit techniques. BootWarden does not replace full EDR/XDR solutions — it supplements them at a layer they often do not cover.
