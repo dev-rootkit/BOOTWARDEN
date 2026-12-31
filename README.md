@@ -61,6 +61,7 @@ Structured JSON/HTML report with per-link risk assessment and remediation guidan
     "spi_flash": { "status": "unknown", "reason": "no access" }
   }
 }
+```
 🛠️ Tech Stack
 Technology	Purpose
 🦀 Rust	Core engine, CLI, ESP and integrity analysis
@@ -76,7 +77,7 @@ Technology	Purpose
 🚀 GitHub Actions	CI/CD
 🐉 Kali Linux	Physical test bench
 🏗️ Architecture
-text
+
 ┌─────────────────────────────────────────────────────────────┐
 │                        BootWarden                            │
 ├─────────────────────────────────────────────────────────────┤
