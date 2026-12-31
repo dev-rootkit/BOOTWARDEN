@@ -1,0 +1,40 @@
+name: Linux scanner
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo build
+      - name: Check CLI outcomes
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p copy/EFI
+          printf a > copy/EFI/A.EFI
+          printf b > copy/EFI/B.efi
+          bw=target/debug/bootwarden
+          "$bw" inventory --root copy --id demo > ref.json
+          pin=$(sha256sum ref.json | cut -d' ' -f1)
+          scan() {
+            "$bw" scan --root copy --manifest ref.json --manifest-sha256 "$pin" --source demo --collected-at "$(date -u +%FT%TZ)" > result.json
+          }
+          scan
+          jq -e '[.findings[].verdict] == ["MATCH","MATCH"]' result.json
+          printf c > copy/EFI/A.EFI
+          mv copy/EFI/B.efi copy/EFI/C.efi
+          rc=0; scan || rc=$?
+          test "$rc" = 1
+          jq -e '[.findings[].verdict] == ["CHANGED","MISSING","ADDED"]' result.json
+          ln -s /dev/null copy/link
+          rc=0; scan || rc=$?
+          test "$rc" = 2
+          jq -e '[.findings[].verdict] == ["CHANGED","UNKNOWN","ADDED"]' result.json
+          pin=invalid
+          rc=0; scan || rc=$?
+          test "$rc" = 2
+          jq -e '.coverage == "incomplete" and .findings == []' result.json

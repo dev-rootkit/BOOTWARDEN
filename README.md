@@ -18,7 +18,7 @@
 
 ## Overview
 
-The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The first experiment compares a known file in two temporary directory trees. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
+The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [Rust CLI](docs/SCANNER.md) compares offline EFI files with a pinned inventory. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
 
 ### BW-002 / Run the lab
 
@@ -28,7 +28,6 @@ python3 lab/test_bw002.py
 
 Four tests cover matching files, a one-byte change, a simulated permission error and an unavailable baseline. The fixtures contain inert text. No root privileges, live ESP access or external packages are required.
 
-**Next contribution:** Add a test for a missing snapshot file. Expect `UNKNOWN` until a complete directory inventory can establish absence.
 
 ## Planned detection research
 
@@ -78,7 +77,7 @@ flowchart TD
 
 ## Phase 2 / [Kali VM setup](lab/README.md)
 
-QEMU/KVM, OVMF and a software TPM. Guest boot and recovery validation pending.
+QEMU/KVM, OVMF and a software TPM. Debian guest restore observed. See the roadmap for verification limits.
 
 ## Status
 

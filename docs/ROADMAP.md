@@ -1,6 +1,6 @@
 # BOOTWARDEN / Roadmap
 
-Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 begins with a laboratory restore. The estimated weeks are planning targets.
+Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 restore observed. Phase 3 offline scanner implementation in progress. The estimated weeks are planning targets.
 
 | Phase | Weeks | Exit criterion |
 |---|---|---|
@@ -18,3 +18,5 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 beg
 
 - **BW-001** — Kali Linux, kernel `7.0.12+kali-amd64`. EFI visible, VFAT mounted at `/boot/efi`. Secure Boot and TPM status unverified.
 - **BW-002** — [Fixture comparison](../lab/test_bw002.py). The baseline is generated for the test only. Real deployments need a separately verified baseline.
+
+- **Phase 2 restore** — Debian 13 on QEMU booted after restoration. The operator’s two console photos showed the same eight EFI paths and visually matching SHA-256 values (four pairs). Both /dev/tpm0 and /dev/tpmrm0 were visible. This records a visual comparison only. No TPM state continuity, Secure Boot policy or file authenticity was established.
