@@ -78,3 +78,19 @@ Structured JSON/HTML report with per-link risk assessment and remediation guidan
 | 🔬 **Ghidra** | Static binary analysis |
 | 🚀 **GitHub Actions** | CI/CD |
 | 🐉 **Kali Linux** | Physical test bench |
+
+🏗️ Architecture
+flowchart TD
+    A[BootWarden] --> B[Pre-boot UEFI App]
+    A --> C[Post-boot Userspace]
+    A --> D[Report Engine]
+    B --> E[Core Integrity Engine]
+    C --> E
+    E --> F[ESP]
+    E --> G[GRUB]
+    E --> H[Kernel]
+    E --> I[Boot Services]
+    E --> J[MOK / dbx]
+    E --> K[Secure Boot State]
+    E --> L[SPI Flash]
+    E --> M[LogoFAIL]
