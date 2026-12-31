@@ -62,36 +62,19 @@ Structured JSON/HTML report with per-link risk assessment and remediation guidan
   }
 }
 ```
------
+## 🛠️ Tech Stack
 
-🛠️ Tech Stack
-Technology	Purpose
-🦀 Rust	Core engine, CLI, ESP and integrity analysis
-⚙️ C	Low-level UEFI components
-🐍 Python	Automation, testing, lab tooling
-🔩 x86-64 Assembly	Machine code analysis and reverse engineering
-🏗️ EDK II	UEFI application development
-🖥️ QEMU + KVM	Virtualization
-📦 OVMF	Virtual UEFI firmware
-🔐 swtpm	TPM 2.0 emulation
-🐞 GDB	Debugging
-🔬 Ghidra	Static binary analysis
-🚀 GitHub Actions	CI/CD
-🐉 Kali Linux	Physical test bench
-🏗️ Architecture
-flowchart TD
-    A[BootWarden] --> B[Pre-boot UEFI App]
-    A --> C[Post-boot Userspace]
-    A --> D[Report Engine]
-    B --> E[Core Integrity Engine]
-    C --> E
-    E --> F[ESP]
-    E --> G[GRUB]
-    E --> H[Kernel]
-    E --> I[Boot Services]
-    E --> J[MOK / dbx]
-    E --> K[Secure Boot State]
-    E --> L[SPI Flash]
-    E --> M[LogoFAIL]
-🚧 Status
-Active development. Checks are based on publicly documented bootkit techniques. BootWarden does not replace full EDR/XDR solutions — it supplements them at a layer they often do not cover.
+| Technology | Purpose |
+|---|---|
+| 🦀 **Rust** | Core engine, CLI, ESP and integrity analysis |
+| ⚙️ **C** | Low-level UEFI components |
+| 🐍 **Python** | Automation, testing, lab tooling |
+| 🔩 **x86-64 Assembly** | Machine code analysis and reverse engineering |
+| 🏗️ **EDK II** | UEFI application development |
+| 🖥️ **QEMU + KVM** | Virtualization |
+| 📦 **OVMF** | Virtual UEFI firmware |
+| 🔐 **swtpm** | TPM 2.0 emulation |
+| 🐞 **GDB** | Debugging |
+| 🔬 **Ghidra** | Static binary analysis |
+| 🚀 **GitHub Actions** | CI/CD |
+| 🐉 **Kali Linux** | Physical test bench |
