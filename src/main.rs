@@ -1,5 +1,6 @@
 //! Offline comparison of stable, read-only ESP copies.
 mod policy;
+mod pcr;
 mod trust;
 
 use clap::Parser;
@@ -16,6 +17,12 @@ use walkdir::WalkDir;
 
 #[derive(Parser)]
 enum Cli {
+    /// Compare SHA-256 PCRs 4 and 7 with the current firmware event log.
+    Pcr {
+        /// Read a binary event log from this boot on stdin.
+        #[arg(long)]
+        log_stdin: bool,
+    },
     /// Inventory visible runtime EFI signature lists on this Linux host.
     Trust {
         /// Include SHA-256 fingerprints of individual X.509 entries.
@@ -163,6 +170,7 @@ fn reference(bytes: &[u8], pin: &str) -> Result<(String, Index), String> {
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
+        Cli::Pcr { log_stdin } => Ok(pcr::report(log_stdin)),
         Cli::Trust { details, summary } => Ok(trust::report(details, summary)),
         Cli::Policy { profile } => Ok(policy::report(profile)),
         Cli::Inventory { root, id } => {
