@@ -62,6 +62,8 @@ Structured JSON/HTML report with per-link risk assessment and remediation guidan
   }
 }
 ```
+-----
+
 🛠️ Tech Stack
 Technology	Purpose
 🦀 Rust	Core engine, CLI, ESP and integrity analysis
