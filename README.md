@@ -32,16 +32,9 @@ Four tests cover matching files, a one-byte change, a simulated permission error
 
 ## Planned detection research
 
-| Module | Proposed evidence | Cases to study |
-|---|---|---|
-|  **ESP Integrity** | Hashes of files in EFI System Partition vs. baseline; rogue `.efi` files | GRUB tampering, old vulnerable loaders (BlackLotus, BlackX) |
-|  **Bootloader Chain** | `shim` and `GRUB2` integrity on disk and in memory; `grub_verifiers_open` | Bootkitty, GRUB verifier patching |
-|  **Kernel Image** | In-memory unpacked kernel hash vs. baseline; `module_sig_check` | Bootkitty, Antarctic, in-memory kernel patching |
-|  **Boot Services Hooks** | Function pointers in Boot Services Table (`LoadImage`, `StartImage`) | Glupteba, EfiGuard, boot-chain interception |
-|  **Secure Boot State** | Secure Boot / Lockdown / `MokSBSStateRT` consistency | Antarctic, Lockdown state manipulation |
-|  **MOK / dbx** | Registered MOK list; unrevoked old loaders; dbx state | BlackLotus, BlackX, anomalous MOK |
-|  **SPI Flash** | Firmware component hashes (`CORE_DXE`, `CSMCORE`) vs. baseline (where accessible) | CosmicStrand, MoonBounce, LoJax, MosaicRegressor |
-|  **LogoFAIL** | Boot logo image integrity in firmware | Bootkitty (CVE-2023-40238) |
+[Detection matrix](docs/DETECTION_MATRIX.md) · [Case studies and sources](docs/research/README.md)
+
+The first target is offline EFI System Partition (ESP) comparison against a separately verified manifest. Linux policy evidence comes next. Firmware and memory checks remain research questions.
 
 ## Planned modes
 
@@ -72,23 +65,15 @@ Four tests cover matching files, a one-byte change, a simulated permission error
 |  **GitHub Actions** | CI/CD |
 |  **Kali Linux** | Physical test bench |
 
-## Proposed Architecture
+## Proposed architecture
 
 ```mermaid
 flowchart TD
-    A["BootWarden"] --> B["Pre-boot UEFI App"]
-    A --> C["Post-boot Userspace"]
-    A --> D["Report Engine"]
-    B --> E["Core Integrity Engine"]
-    C --> E
-    E --> F["ESP"]
-    E --> G["GRUB"]
-    E --> H["Kernel"]
-    E --> I["Boot Services"]
-    E --> J["MOK / dbx"]
-    E --> K["Secure Boot State"]
-    E --> L["SPI Flash"]
-    E --> M["LogoFAIL"]
+    A["Offline ESP snapshot"] --> C["File comparison"]
+    B["Approved manifest"] --> C
+    C --> D["Findings and coverage"]
+    E["Linux policy observations"] --> D
+    F["Optional pre-boot evidence"] --> D
 ```
 
 ## Status
