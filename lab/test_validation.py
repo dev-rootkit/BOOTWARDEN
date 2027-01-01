@@ -2,19 +2,17 @@ import hashlib
 import io
 import json
 import shutil
-import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from binaries import scanner_for_tests
 from compare import compare_exports
 from validate import BOOT, LOADER, MATCHES, ORIGINAL, assess, validate
 
-CLI = Path(__file__).resolve().parents[1] / "target/debug/bootwarden"
-if sys.platform == "win32":
-    CLI = CLI.with_suffix(".exe")
+CLI = scanner_for_tests()
 
 
 class ExportValidationTests(unittest.TestCase):

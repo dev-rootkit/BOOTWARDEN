@@ -3,6 +3,21 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 lab/check_release.py
+      - name: Verify release report
+        run: |
+          report=$(echo lab/reports/release-*/release.json)
+          test "$(jq -r '.binary_sha256' "$report")" = "$(sha256sum target/release/bootwarden | cut -d' ' -f1)"
+          test "$(jq -r '.cargo_lock_sha256' "$report")" = "$(sha256sum Cargo.lock | cut -d' ' -f1)"
+          test "$(jq -r '.validation_sha256' "$report")" = "$(sha256sum "$(dirname "$report")/validation.json" | cut -d' ' -f1)"
+          jq -e '.python_tests_passed > 0 and (.skipped | length == 0)' "$report"
   uefi:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -19,8 +34,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: cargo build
-      - run: cargo test
+      - run: cargo build --locked
+      - run: cargo test --locked
       - run: python3 -m unittest discover -s lab
       - name: Check host policy output
         run: |

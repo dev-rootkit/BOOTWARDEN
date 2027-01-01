@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from binaries import RELEASE as CLI
 
-CLI = Path(__file__).resolve().parents[1] / "target/release/bootwarden"
 BANK = Path("/sys/class/tpm/tpm0/pcr-sha256")
 LIMIT = 32 * 1024 * 1024
 

@@ -34,3 +34,5 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 - **Phase 6 / BW-ESP** - The operator confirmed PASS on Kali for the [guest export exercise](../lab/README.md#verify-change-detection) covering update, rejection of a mismatched manifest, rejection of a stale catalog and authorized rollback. The verifier operator supplies the [minimum catalog generation](SCANNER.md#reject-stale-catalogs) and approved digest independently of the snapshot.
 
 - **Phase 7 / BW-ESP** - The [benign validation suite](../lab/README.md#esp-validation) passed locally on 11 cases with 8 expected file differences, 13 matches and 3 unknowns. The [guest export mode](../lab/README.md#validate-the-restored-guest-export) passed the same cases on a simulated eight-file export with 8 expected differences, 73 matches and 9 unknowns. Neither run produced a miss or false alarm. Validation on the actual Kali guest export is pending.
+
+- **Phase 8 / CLI** - The [release checks](RELEASE.md) build with the committed lockfile, run the test suites against the release profile and record executable and report digests. Guest and hardware checks remain separate.

@@ -2,10 +2,11 @@ import hashlib
 import json
 import shutil
 import subprocess
-import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
+
+from binaries import RELEASE
 
 
 LAB = Path(__file__).resolve().parent
@@ -140,12 +141,9 @@ def save_report(report, directory):
 
 
 def main():
-    cli = LAB.parent / "target/release/bootwarden"
-    if sys.platform == "win32":
-        cli = cli.with_suffix(".exe")
-    if not cli.is_file():
+    if not RELEASE.is_file():
         raise SystemExit("Run cargo build --release --locked first.")
-    report = validate(cli)
+    report = validate(RELEASE)
     reports = LAB / "reports"
     reports.mkdir(exist_ok=True)
     raise SystemExit(save_report(report, Path(tempfile.mkdtemp(prefix="validation-", dir=reports))))

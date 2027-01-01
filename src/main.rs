@@ -16,6 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 #[derive(Parser)]
+#[command(version)]
 enum Cli {
     #[command(about = "Compare SHA-256 PCRs 4 and 7 with a live or saved firmware event log")]
     Pcr {

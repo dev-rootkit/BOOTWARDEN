@@ -8,6 +8,8 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from binaries import RELEASE
+
 
 def unpack(archive, root):
     root.mkdir()
@@ -170,9 +172,9 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
 
 def compare(base, clone, exercise=False, validate=False):
     lab = Path(__file__).resolve().parent
-    cli = lab.parent / "target/release/bootwarden"
+    cli = RELEASE
     if not cli.is_file():
-        raise SystemExit("Run cargo build --release first.")
+        raise SystemExit("Run cargo build --release --locked first.")
     if not shutil.which("guestfish"):
         raise SystemExit("Run python3 lab/vm.py setup --kali-only --with-guestfish")
     reports = lab / "reports"

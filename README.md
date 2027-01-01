@@ -30,6 +30,16 @@ The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [R
 
 The [ESP validation suite](lab/README.md#esp-validation) checks for missed file changes and false alarms on inert fixtures.
 
+## Check a release build
+
+On Linux x86-64, use a regular account with Rust, Cargo, a C linker and Python 3.11 or later. Run from the repository root.
+
+```sh
+python3 lab/check_release.py
+```
+
+This builds the CLI with the committed lockfile, runs the Rust and Python tests in release mode and saves the executable's SHA-256 and the ESP validation results. See [release checks](docs/RELEASE.md) for individual commands, report fields and coverage limits.
+
 ### BW-002 / Run the lab
 
 ```sh

@@ -1,18 +1,16 @@
 import hashlib
 import json
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 from struct import pack
 from tempfile import TemporaryDirectory
 
+from binaries import scanner_for_tests
 from verify_pcr import verify_saved
 
 
-CLI = Path(__file__).resolve().parents[1] / "target/debug/bootwarden"
-if sys.platform == "win32":
-    CLI = CLI.with_suffix(".exe")
+CLI = scanner_for_tests()
 
 
 def spec_id():
