@@ -71,6 +71,12 @@ BootWarden inventories baseline and scans restored. Each completed run writes ba
 
 This only checks reproducibility between two related copies. A shared modification can match. The manifest digest is derived locally for this experiment and is not independent approval.
 
+## Inspect both exported images
+
+Run `python3 lab/vm.py compare --inspect --validate` under the same conditions as the restored ESP comparison. The launcher compares section metadata and hashes from the two read-only exports. Open the printed `report.html` locally. The report directory also contains `reference.json`, `scan.json`, `audit.json` and the manifest. See the [audit guide](../docs/AUDIT.md) for status meanings.
+
+The validation suite runs only after a complete file match. An inspection warning can remain even when all 11 fixtures pass. The final exit code preserves that warning or incomplete result. A file difference stops the fixtures and keeps the inspection report. Use `--exercise` separately.
+
 ## Verify change detection
 
 With both guests off, run `python3 lab/vm.py compare --exercise`. This requires the same build and guestfish installation as compare. A nonmatching or incomplete initial scan stops the exercise.

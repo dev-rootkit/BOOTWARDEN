@@ -36,6 +36,16 @@ def fixture(plus=True, flags=0x60000020, subsystem=10, entry=0x1004):
     return data
 
 
+def with_sbat(payload):
+    data = fixture()
+    data.extend(bytes(512))
+    pack_into("<H", data, 134, 2)
+    pack_into("<I", data, OPT + 56, 12288)
+    pack_into("<8sIIII12xI", data, SECTION + 40, b".sbat", len(payload), 8192, 512, 1024, 0x40000040)
+    data[1024:1024 + len(payload)] = payload
+    return data
+
+
 class InspectTests(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -140,6 +150,28 @@ class InspectTests(unittest.TestCase):
     def test_missing_certificate_does_not_pass(self):
         report = self.invoke(2, "inspect", self.file, "--cert", self.root / "missing.pem")
         self.assertIn("certificate", report["errors"][0])
+
+    def test_sbat_policy_and_summary(self):
+        self.file.write_bytes(with_sbat(b"sbat,1,format,sbat,1,\nloader,5,Example,package,1.2,\n"))
+        args = ["inspect", self.file, "--summary", "--sbat-min"]
+        report = self.invoke(0, *args, "loader=5")
+        component = report["files"][0]["image"]["sbat"][1]
+        self.assertEqual(component["name"], "loader")
+        self.assertEqual(component["generation"], 5)
+        self.assertEqual(component["minimum"], 5)
+        report = self.invoke(1, *args, "loader=6")
+        self.assertIn("SBAT_BELOW_MINIMUM", report["files"][0]["image"]["warnings"])
+        self.invoke(2, *args, "loader=6", "--sbat-min", "loader=1")
+        self.invoke(2, *args, "missing=1")
+
+    def test_unsupported_sbat_preserves_pe_and_digest(self):
+        self.file.write_bytes(with_sbat(b"unexpected"))
+        report = self.invoke(2, "inspect", self.file)
+        record, = report["files"]
+        self.assertEqual(record["status"], "UNKNOWN")
+        self.assertEqual(record["image"]["entry_section"], ".text")
+        self.assertIn("SBAT", record["error"])
+        self.assertEqual(record["sha256"], hashlib.sha256(self.file.read_bytes()).hexdigest())
 
     def test_comparison_and_inspection_use_identical_bytes(self):
         manifest = self.root.parent / "baseline.json"

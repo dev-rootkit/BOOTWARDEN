@@ -153,6 +153,8 @@ def main():
                        help="use only Kali Rolling for this transaction")
     setup.add_argument("--with-guestfish", action="store_true")
     comparison = sub.add_parser("compare")
+    comparison.add_argument("--inspect", action="store_true",
+                            help="compare PE sections and save an offline HTML report")
     mode = comparison.add_mutually_exclusive_group()
     mode.add_argument("--exercise", action="store_true",
                       help="verify change detection on a disposable directory copy")
@@ -165,6 +167,8 @@ def main():
     run.add_argument("--network", action="store_true", help="enable user-mode NAT")
     run.add_argument("--restored", action="store_true")
     args = parser.parse_args()
+    if args.action == "compare" and args.inspect and args.exercise:
+        parser.error("Use --inspect separately from --exercise")
     if sys.platform != "linux" or platform.machine() != "x86_64" or os.geteuid() == 0:
         raise SystemExit("Run as a regular Linux x86-64 desktop user.")
     if args.action == "setup":
@@ -184,7 +188,7 @@ def main():
             raise SystemExit("Lab busy. Shut down the guest before copying state.")
         if args.action == "compare":
             from compare import run_comparison
-            raise SystemExit(run_comparison(base, clone, args.exercise, args.validate))
+            raise SystemExit(run_comparison(base, clone, args.exercise, args.validate, args.inspect))
         if args.action == "init":
             create(live)
         elif args.action == "snapshot":

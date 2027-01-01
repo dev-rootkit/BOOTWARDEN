@@ -36,6 +36,8 @@ pub struct Image {
     entry_offset: Option<usize>,
     entry_section: Option<String>,
     pub certificates: Certificates,
+    pub sbat: Vec<crate::sbat::Component>,
+    pub sbat_error: Option<&'static str>,
     section_count: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     sections: Vec<Section>,
@@ -189,6 +191,8 @@ pub fn parse(data: &[u8], summary: bool) -> Parsed<Image> {
     let mut entry_section = None;
     let mut entry_offset = None;
     let mut writable_code = false;
+    let mut sbat = Vec::new();
+    let mut sbat_error = None;
     for h in headers.as_chunks::<40>().0 {
         let name: String = h[..8]
             .iter()
@@ -213,6 +217,18 @@ pub fn parse(data: &[u8], summary: bool) -> Parsed<Image> {
         };
         reserve(&mut raw, offset, raw_size, data.len())?;
         reserve(&mut mapped, rva, extent, image_size)?;
+        if name == ".sbat" {
+            if sbat_error.is_some() || !sbat.is_empty() {
+                sbat.clear();
+                sbat_error = Some("ambiguous SBAT sections");
+            } else {
+                let contents = bytes(data, offset, raw_size.min(extent))?;
+                match crate::sbat::parse(contents) {
+                    Ok(rows) => sbat = rows,
+                    Err(error) => sbat_error = Some(error),
+                }
+            }
+        }
         let execute = flags & 0x20000000 != 0;
         let read = flags & 0x40000000 != 0;
         let write = flags & 0x80000000 != 0;
@@ -270,6 +286,8 @@ pub fn parse(data: &[u8], summary: bool) -> Parsed<Image> {
         entry_offset,
         entry_section,
         certificates,
+        sbat,
+        sbat_error,
         section_count,
         sections,
         warnings,

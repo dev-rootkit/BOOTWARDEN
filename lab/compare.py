@@ -170,7 +170,7 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
     return 0
 
 
-def compare(base, clone, exercise=False, validate=False):
+def compare(base, clone, exercise=False, validate=False, inspect=False):
     lab = Path(__file__).resolve().parent
     cli = RELEASE
     if not cli.is_file():
@@ -183,10 +183,10 @@ def compare(base, clone, exercise=False, validate=False):
         work = Path(tmp)
         export(base, work / "reference")
         export(clone, work / "snapshot")
-        return compare_exports(cli, work, reports, exercise, validate)
+        return compare_exports(cli, work, reports, exercise, validate, inspect)
 
 
-def compare_exports(cli, work, reports, exercise=False, validate=False):
+def compare_exports(cli, work, reports, exercise=False, validate=False, inspect=False):
     collected = datetime.now(timezone.utc).isoformat()
     ref = sp.run([cli, "inventory", "--root", work / "reference",
                   "--id", "lab-baseline"], stdout=sp.PIPE)
@@ -197,24 +197,38 @@ def compare_exports(cli, work, reports, exercise=False, validate=False):
     pin = hashlib.sha256(ref.stdout).hexdigest()
     out = Path(tempfile.mkdtemp(prefix="restore-", dir=reports))
     (out / "baseline.json").write_bytes(ref.stdout)
-    code, report = scan(cli, work / "snapshot", manifest, ("--manifest-sha256", pin), "lab-restored",
+    verification = ["--manifest-sha256", pin]
+    if inspect:
+        verification.append("--inspect")
+    code, report = scan(cli, work / "snapshot", manifest, verification, "lab-restored",
                         collected, out / "scan.json")
-    if code != 0:
+    if inspect:
+        from audit import save_audit
+        reference_path = out / "reference.json"
+        _, reference = scan(cli, work / "reference", manifest, verification, "lab-reference",
+                            collected, reference_path)
+        save_audit(out, report, reference, hashlib.sha256(reference_path.read_bytes()).hexdigest(),
+                   lab_reference=True)
+    if code and (not inspect or report.get("file_coverage") != "complete" or not report["findings"]
+                 or any(item["verdict"] != "MATCH" for item in report["findings"])):
         if exercise or validate:
             print("Further checks skipped because the initial scan did not match.")
         return code
     if validate:
         from validate import save_report, validate_export
         result = validate_export(cli, work / "snapshot", manifest, pin, collected)
-        return save_report(result, out)
+        outcome = max(code, save_report(result, out))
+        if code:
+            print(f"PE inspection needs attention. Inspect {out / 'report.html'}")
+        return outcome
     if exercise:
         return verify_changes(cli, work, manifest, pin, collected, out, report)
     return code
 
 
-def run_comparison(base, clone, exercise=False, validate=False):
+def run_comparison(base, clone, exercise=False, validate=False, inspect=False):
     try:
-        return compare(base, clone, exercise, validate)
+        return compare(base, clone, exercise, validate, inspect)
     except (ValueError, tarfile.TarError, OSError, sp.SubprocessError) as exc:
         print(f"Comparison incomplete: {exc}")
         return 2

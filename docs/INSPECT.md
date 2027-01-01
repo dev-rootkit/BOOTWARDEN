@@ -53,6 +53,18 @@ The same `--cert` option works on `scan --inspect`. BootWarden records the SHA-2
 
 The result describes this specific check. It cannot establish firmware enrollment, revocation status, Secure Boot enforcement or the origin of every byte. File hashes cover the entire file and may differ even when signatures verify.
 
+## SBAT component generations
+
+The inspector reads [shim SBAT](https://github.com/rhboot/shim/blob/main/SBAT.md) version 1 rows in a `.sbat` section. Component names, generations, vendor, package and version appear in both full and summary JSON. Missing metadata is allowed by default. Malformed or ambiguous sections give UNKNOWN while preserving the file digest and available PE fields.
+
+Use the optional `--sbat-min NAME=GENERATION` on `inspect`, `scan --inspect` or `lab/audit.py`. Repeat it for distinct names. Each requested component must be present in **every selected file**. Select one image if only that image should contain the component. The following example uses fictional local requirements.
+
+```sh
+target/release/bootwarden inspect ./sample.efi --sbat-min loader=4 --sbat-min loader.lab=2
+```
+
+An observed value below the minimum raises `SBAT_BELOW_MINIMUM`. An absent required name gives UNKNOWN. Comparisons are exact and case sensitive. The parser supports up to 128 six-field UTF-8 rows, 2,048 bytes per row and 64 KiB of section data. The local policy does not import SbatLevel, consult revocation services or change firmware. Treat component claims as untrusted metadata.
+
 ## Lab check
 
 After [running the diagnostic](../lab/README.md#inspect-the-diagnostic-in-ghidra) with `--keep-efi`, pass the printed path to `python3 lab/check_signatures.py`. The test generates two disposable identities, signs a temporary copy of the lab diagnostic and verifies unsigned, matching and unrelated certificate cases. It never enrolls a key or boots the signed copy.

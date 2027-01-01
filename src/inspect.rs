@@ -1,4 +1,4 @@
-use crate::{discover, pe, signature::Verifier, Entry, Index};
+use crate::{discover, pe, sbat, signature::Verifier, Entry, Index};
 use clap::Args;
 use serde_json::{json, Value};
 use std::fs::{self, File};
@@ -20,6 +20,12 @@ pub struct Options {
         help = "Check signatures against one trusted public certificate on Linux"
     )]
     cert: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "NAME=GENERATION",
+        help = "Require this SBAT minimum on each image, repeat for more components"
+    )]
+    sbat_min: Vec<String>,
 }
 
 pub struct Batch {
@@ -53,6 +59,7 @@ fn inspect(
     label: &str,
     summary: bool,
     verifier: Option<&Verifier>,
+    rules: &sbat::Minimums,
     index: &mut Index,
 ) -> Value {
     let verification = if verifier.is_some() {
@@ -80,7 +87,11 @@ fn inspect(
         },
     );
     match pe::parse(&data, summary) {
-        Ok(image) => {
+        Ok(mut image) => {
+            let (below, missing) = sbat::evaluate(&mut image.sbat, rules);
+            if below {
+                image.warnings.push("SBAT_BELOW_MINIMUM");
+            }
             let mut review = !image.warnings.is_empty();
             record["image"] = json!(image);
             if let Some(verifier) = verifier {
@@ -99,7 +110,16 @@ fn inspect(
                 record["verification"] = json!(result);
                 review |= result != "VERIFIED";
             }
-            record["status"] = json!(if review { "REVIEW" } else { "OK" });
+            if let Some(reason) = image.sbat_error {
+                record["error"] = json!(reason);
+            } else if !missing.is_empty() {
+                record["error"] = json!(format!(
+                    "missing required SBAT components: {}",
+                    missing.join(", ")
+                ));
+            } else {
+                record["status"] = json!(if review { "REVIEW" } else { "OK" });
+            }
         }
         Err(e) => record["error"] = json!(e),
     }
@@ -112,6 +132,7 @@ pub fn report(options: Options) -> Result<(u8, Value), String> {
         options.summary,
         options.cert.as_deref(),
         false,
+        &options.sbat_min,
     )?;
     Ok((batch.code, batch.report))
 }
@@ -121,7 +142,9 @@ pub fn analyze(
     summary: bool,
     cert: Option<&Path>,
     directory: bool,
+    minimums: &[String],
 ) -> Result<Batch, String> {
+    let rules = sbat::minimums(minimums)?;
     let verifier = cert
         .map(|path| {
             let bytes = read_bounded(path, 1024 * 1024).map_err(|e| format!("certificate: {e}"))?;
@@ -146,6 +169,7 @@ pub fn analyze(
                 &label,
                 summary,
                 verifier.as_ref(),
+                &rules,
                 &mut index,
             ));
         }
@@ -156,6 +180,7 @@ pub fn analyze(
             &label,
             summary,
             verifier.as_ref(),
+            &rules,
             &mut index,
         ));
     }
@@ -192,6 +217,7 @@ pub fn analyze(
         report: json!({
             "schema": 1, "component": "BW-PE",
             "certificate_sha256": verifier.as_ref().map(|v| &v.certificate_sha256),
+            "sbat_minimums": rules,
             "coverage": if code == 2 { "incomplete" } else { "complete" },
             "counts": {"total": files.len(), "review": review, "unknown": unknown,
                        "ok": files.len() - review - unknown},

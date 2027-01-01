@@ -15,8 +15,11 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 | 8 · Release | 10 | Publish reproducible tests, build instructions and coverage limits. |
 | 9 · [PE inspection](INSPECT.md) | | Inspect offline EFI files, section permissions and entry points with bounded reads. |
 | 10 · [Signature checks](INSPECT.md#check-a-public-certificate-on-linux) | | Check a disposable diagnostic against matching and unrelated certificates. |
+| 11 · [Offline audit](AUDIT.md) | | Review structural flags, SBAT generations and changes between pinned observations. |
 
 ## Lab notes
+
+- **Phases 9–10** - The [Linux job](https://github.com/dev-rootkit/BOOTWARDEN/actions/runs/53149202126) checked the diagnostic from QEMU, its temporary signed copy and an unrelated test certificate. No firmware keys were changed. Inspection of the actual restored guest is pending.
 
 - **BW-001** — Kali Linux, kernel `7.0.12+kali-amd64`. EFI visible, VFAT mounted at `/boot/efi`. Secure Boot and TPM status unverified.
 - **BW-002** — [Fixture comparison](../lab/test_bw002.py). The baseline is generated for the test only. Real deployments need a separately verified baseline.

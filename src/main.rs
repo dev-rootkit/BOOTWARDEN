@@ -3,6 +3,7 @@ mod inspect;
 mod pe;
 mod policy;
 mod pcr;
+mod sbat;
 mod signature;
 mod trust;
 
@@ -72,6 +73,9 @@ enum Cli {
         #[arg(long, requires = "inspect", value_name = "PEM",
               help = "Check EFI signatures against one trusted public certificate on Linux")]
         cert: Option<PathBuf>,
+        #[arg(long, requires = "inspect", value_name = "NAME=GENERATION",
+              help = "Require this SBAT minimum on each image, repeat for more components")]
+        sbat_min: Vec<String>,
     },
 }
 
@@ -264,10 +268,10 @@ fn run(cli: Cli) -> Result<(u8, Value), String> {
             verified.record(&mut report);
             Ok((code, report))
         }
-        Cli::Scan { root, baseline, source, collected_at, inspect, cert } => {
+        Cli::Scan { root, baseline, source, collected_at, inspect, cert, sbat_min } => {
             let verified = baseline.verify()?;
             let (observed, errors, inspection) = if inspect {
-                let batch = inspect::analyze(&root, false, cert.as_deref(), true)?;
+                let batch = inspect::analyze(&root, false, cert.as_deref(), true, &sbat_min)?;
                 (batch.index, batch.read_errors, Some((batch.code, batch.report)))
             } else {
                 let (index, errors) = collect(&root);
