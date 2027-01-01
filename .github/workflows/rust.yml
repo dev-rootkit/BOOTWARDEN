@@ -10,10 +10,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: python3 lab/check_release.py
+      - name: Test release build
+        shell: bash
+        run: python3 lab/check_release.py | tee "$RUNNER_TEMP/release.log"
       - name: Verify release report
         run: |
           report=$(echo lab/reports/release-*/release.json)
+          pin=$(awk '/^Report SHA-256 / {print $3}' "$RUNNER_TEMP/release.log")
+          test "$pin" = "$(sha256sum "$report" | cut -d' ' -f1)"
+          python3 lab/check_release.py --verify "$report" --report-sha256 "$pin"
+          jq -e --arg head "$GITHUB_SHA" '.source.commit == $head and .source.dirty == false' "$report"
           test "$(jq -r '.binary_sha256' "$report")" = "$(sha256sum target/release/bootwarden | cut -d' ' -f1)"
           test "$(jq -r '.cargo_lock_sha256' "$report")" = "$(sha256sum Cargo.lock | cut -d' ' -f1)"
           test "$(jq -r '.validation_sha256' "$report")" = "$(sha256sum "$(dirname "$report")/validation.json" | cut -d' ' -f1)"

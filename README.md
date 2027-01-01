@@ -40,6 +40,8 @@ python3 lab/check_release.py
 
 This builds the CLI with the committed lockfile, runs the Rust and Python tests in release mode and saves the executable's SHA-256 and the ESP validation results. See [release checks](docs/RELEASE.md) for individual commands, report fields and coverage limits.
 
+Keep the printed `--verify` command separately to [recheck the saved files](docs/RELEASE.md#recheck-saved-files) later without executing the scanner.
+
 ### BW-002 / Run the lab
 
 ```sh

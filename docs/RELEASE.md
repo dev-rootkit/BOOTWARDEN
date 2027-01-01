@@ -10,8 +10,22 @@ A successful run prints `PASS: release checks completed`. Check the process exit
 
 | File | Contents |
 |---|---|
-| `release.json` | CLI version, platform, tool versions, SHA-256 digests of the executable, lockfile and validation report, Rust test status, Python pass count and skipped tests |
+| `release.json` | CLI version, Git state, platform, tool versions, SHA-256 digests of the executable, lockfile and validation report, Rust test status, Python pass count and skipped tests |
 | `validation.json` | Per-case expected and observed verdicts, scan errors, coverage, misses and false alarms |
+
+The `source` field records the full Git commit and a `dirty` flag. Local edits and untracked files count as changes. Ignored files are excluded. Outside a Git checkout or when Git cannot read its state, `source` is null. A change to the commit or clean/dirty flag during the run stops the check. The flag cannot distinguish two different sets of local edits. Use a clean checkout to associate a build with a revision.
+
+## Recheck saved files
+
+Save the printed command containing `--verify` in a trusted location separate from the files. It contains the SHA-256 of `release.json`. To check the files later, run that command from the repository root before rebuilding. If entering it manually, use the original report path and the value printed after `Report SHA-256`.
+
+```sh
+python3 lab/check_release.py --verify "$REPORT" --report-sha256 "$REPORT_SHA256"
+```
+
+Verification checks the saved digest before parsing the report. It then reads `target/release/bootwarden`, `Cargo.lock` and `validation.json` next to the report. Missing files, mismatches and invalid arguments exit nonzero. This mode runs no build, tests or scanner. It compares the files only. It does not check the current Git revision or the guest. Computing a fresh digest of an untrusted report cannot establish that it came from the original run.
+
+## Diagnose a failed build
 
 For diagnosis, run the stages separately with the default Cargo output directory.
 
@@ -23,7 +37,7 @@ BOOTWARDEN_TEST_PROFILE=release python3 -m unittest discover -s lab
 python3 lab/validate.py
 ```
 
-Without the profile setting, the Python integration tests use `target/debug/bootwarden`. The standalone validation command always uses the release build and saves its own report. The Linux release job also checks all three report digests independently and requires zero skipped tests.
+Without the profile setting, the Python integration tests use `target/debug/bootwarden`. The standalone validation command always uses the release build and saves its own report. The Linux release job checks all four digests independently, verifies a clean checkout at the workflow revision and requires zero skipped tests.
 
 ## Coverage limits
 
