@@ -22,6 +22,8 @@ The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [R
 
 [bootwarden review](docs/SCANNER.md#review-a-proposed-update) compares a proposed EFI inventory with the pinned baseline before approval.
 
+[bootwarden inspect](docs/INSPECT.md) reads PE headers and section digests from an offline EFI image or directory. Use `scan --inspect` to include these checks in a pinned comparison. Linux users can supply a public certificate for optional signature verification.
+
 [bootwarden trust](docs/TRUST.md) inventories visible EFI signature lists and optional certificate fingerprints.
 
 [bootwarden pcr](docs/PCR.md) compares SHA-256 PCRs 4 and 7 with the firmware event log, using live readings or an [offline capture](docs/PCR.md#offline-replay).

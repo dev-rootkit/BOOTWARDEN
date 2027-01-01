@@ -1,6 +1,9 @@
 mod baseline;
+mod inspect;
+mod pe;
 mod policy;
 mod pcr;
+mod signature;
 mod trust;
 
 use clap::Parser;
@@ -18,6 +21,8 @@ use walkdir::WalkDir;
 #[derive(Parser)]
 #[command(version)]
 enum Cli {
+    #[command(about = "Inspect an offline EFI image or directory without executing it")]
+    Inspect(inspect::Options),
     #[command(about = "Compare SHA-256 PCRs 4 and 7 with a live or saved firmware event log")]
     Pcr {
         #[arg(long, help = "Read a binary event log from this boot on stdin")]
@@ -62,6 +67,11 @@ enum Cli {
         source: String,
         #[arg(long)]
         collected_at: String,
+        #[arg(long, help = "Include PE structure and per-section digests in this scan")]
+        inspect: bool,
+        #[arg(long, requires = "inspect", value_name = "PEM",
+              help = "Check EFI signatures against one trusted public certificate on Linux")]
+        cert: Option<PathBuf>,
     },
 }
 
@@ -120,8 +130,8 @@ fn nested_paths_use_manifest_separators() {
     assert!(key(r"EFI\Boot\sample.efi").is_none());
 }
 
-fn collect(root: &Path) -> (Index, Vec<String>) {
-    let mut files = Index::new();
+fn discover(root: &Path) -> (BTreeMap<String, String>, Vec<String>) {
+    let mut files = BTreeMap::new();
     let mut errors = Vec::new();
     let mut seen = BTreeSet::new();
     let mut blocked = BTreeSet::new();
@@ -155,13 +165,22 @@ fn collect(root: &Path) -> (Index, Vec<String>) {
             continue;
         }
         if !k.ends_with(".efi") { continue; }
-        match measure(entry.path()) {
-            Ok((size, sha256)) => { files.insert(k, Entry { path: rel, size, sha256 }); }
-            Err(e) => errors.push(format!("{rel}: {e}")),
-        }
+        files.insert(k, rel);
     }
     files.retain(|k, _| !Path::new(k).ancestors()
         .any(|p| blocked.contains(p.to_str().unwrap())));
+    (files, errors)
+}
+
+fn collect(root: &Path) -> (Index, Vec<String>) {
+    let (paths, mut errors) = discover(root);
+    let mut files = Index::new();
+    for (k, path) in paths {
+        match measure(&root.join(&path)) {
+            Ok((size, sha256)) => { files.insert(k, Entry { path, size, sha256 }); }
+            Err(e) => errors.push(format!("{path}: {e}")),
+        }
+    }
     if files.is_empty() { errors.push("no readable EFI files".into()); }
     (files, errors)
 }
@@ -222,6 +241,7 @@ fn compare(expected: &Index, observed: &Index, evidence: Evidence) -> (u8, Vec<V
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
+        Cli::Inspect(options) => inspect::report(options),
         Cli::Pcr { log_stdin, offline } => Ok(pcr::report(log_stdin, offline.as_deref())),
         Cli::Trust { details, summary } => Ok(trust::report(details, summary)),
         Cli::Policy { profile } => Ok(policy::report(profile)),
@@ -244,15 +264,30 @@ fn run(cli: Cli) -> Result<(u8, Value), String> {
             verified.record(&mut report);
             Ok((code, report))
         }
-        Cli::Scan { root, baseline, source, collected_at } => {
+        Cli::Scan { root, baseline, source, collected_at, inspect, cert } => {
             let verified = baseline.verify()?;
-            let (observed, errors) = collect(&root);
+            let (observed, errors, inspection) = if inspect {
+                let batch = inspect::analyze(&root, false, cert.as_deref(), true)?;
+                (batch.index, batch.read_errors, Some((batch.code, batch.report)))
+            } else {
+                let (index, errors) = collect(&root);
+                (index, errors, None)
+            };
             let evidence = if errors.is_empty() { Evidence::CompleteScan } else { Evidence::PartialScan };
-            let (code, findings) = compare(&verified.files, &observed, evidence);
+            let (mut code, findings) = compare(&verified.files, &observed, evidence);
             let mut report = json!({"schema": 1, "source": source, "collected_at": collected_at,
                 "scan_unix": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs(),
                 "coverage": if errors.is_empty() {"complete"} else {"incomplete"},
                 "errors": errors, "findings": findings});
+            if let Some((status, details)) = inspection {
+                report["file_coverage"] = report["coverage"].clone();
+                if status == 2 {
+                    report["coverage"] = json!("incomplete");
+                    report["errors"] = details["errors"].clone();
+                }
+                report["inspection"] = details;
+                code = code.max(status);
+            }
             verified.record(&mut report);
             Ok((code, report))
         }

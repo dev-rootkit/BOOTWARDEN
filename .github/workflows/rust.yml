@@ -31,9 +31,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld ovmf qemu-system-x86
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld ovmf qemu-system-x86 openssl sbsigntool
       - run: python3 lab/uefi.py --keep-efi
       - run: test -s lab/reports/uefi-*/BootWarden.efi
+      - run: cargo build --locked
+      - name: Check signatures on disposable diagnostic copies
+        run: python3 lab/check_signatures.py lab/reports/uefi-*/BootWarden.efi --debug
   smoke:
     runs-on: ubuntu-latest
     steps:

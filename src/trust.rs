@@ -34,7 +34,7 @@ fn inventory(mut data: &[u8], details: bool) -> Result<Value, &'static str> {
             return Err("invalid signature list dimensions");
         }
         let entries = &data[28 + extra..length];
-        if entries.len() % stride != 0 {
+        if !entries.len().is_multiple_of(stride) {
             return Err("partial signature entry");
         }
         let kind = &header[..16];

@@ -13,6 +13,8 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 | 6 · Hardening | 8 | Test baseline protection and reversible update approval. |
 | 7 · Validation | 9 | Record misses and false alarms on benign fixtures. |
 | 8 · Release | 10 | Publish reproducible tests, build instructions and coverage limits. |
+| 9 · [PE inspection](INSPECT.md) | | Inspect offline EFI files, section permissions and entry points with bounded reads. |
+| 10 · [Signature checks](INSPECT.md#check-a-public-certificate-on-linux) | | Check a disposable diagnostic against matching and unrelated certificates. |
 
 ## Lab notes
 
