@@ -1,5 +1,6 @@
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,23 +17,25 @@ MATCHES = {BOOT: "MATCH", LOADER: "MATCH"}
 DIFFERENCES = {"CHANGED", "MISSING", "ADDED"}
 
 
-def fixtures():
-    changed = {**ORIGINAL, LOADER: b"version 2"}
-    yield "unchanged", ORIGINAL, MATCHES, 0
-    yield "case-only", {path.lower(): data for path, data in ORIGINAL.items()}, MATCHES, 0
-    yield "non-efi", {**ORIGINAL, "EFI/demo/readme.txt": b"notes"}, MATCHES, 0
-    yield "same-size-update", changed, {**MATCHES, LOADER: "CHANGED"}, 1
-    yield "repeat-update", changed, {**MATCHES, LOADER: "CHANGED"}, 1
-    yield "empty-file", {**ORIGINAL, BOOT: b""}, {**MATCHES, BOOT: "CHANGED"}, 1
-    yield "addition", {**ORIGINAL, EXTRA: b"new"}, {**MATCHES, EXTRA: "ADDED"}, 1
-    yield "removal", {BOOT: ORIGINAL[BOOT]}, {**MATCHES, LOADER: "MISSING"}, 1
-    yield "rename", {BOOT: ORIGINAL[BOOT], EXTRA: ORIGINAL[LOADER]}, {
-        **MATCHES, LOADER: "MISSING", EXTRA: "ADDED"
+def fixtures(original=ORIGINAL, boot=BOOT, loader=LOADER, extra=EXTRA, replacement=b"version 2"):
+    matches = dict.fromkeys(original, "MATCH")
+    changed = {**original, loader: replacement}
+    remaining = {path: data for path, data in original.items() if path != loader}
+    yield "unchanged", original, matches, 0
+    yield "case-only", {path.swapcase(): data for path, data in original.items()}, matches, 0
+    yield "non-efi", {**original, "BW-VALIDATE.txt": b"notes"}, matches, 0
+    yield "same-size-update", changed, {**matches, loader: "CHANGED"}, 1
+    yield "repeat-update", changed, {**matches, loader: "CHANGED"}, 1
+    yield "empty-file", {**original, boot: b""}, {**matches, boot: "CHANGED"}, 1
+    yield "addition", {**original, extra: b"new"}, {**matches, extra: "ADDED"}, 1
+    yield "removal", remaining, {**matches, loader: "MISSING"}, 1
+    yield "rename", {**remaining, extra: original[loader]}, {
+        **matches, loader: "MISSING", extra: "ADDED"
     }, 1
-    yield "partial", {BOOT: b"modified", "EFI/\u0394/loader.efi": b"skipped"}, {
-        BOOT: "CHANGED", LOADER: "UNKNOWN"
+    yield "partial", {**remaining, boot: b"", "\u0394/loader.efi": b"skipped"}, {
+        **matches, boot: "CHANGED", loader: "UNKNOWN"
     }, 2
-    yield "empty-tree", {}, {BOOT: "UNKNOWN", LOADER: "UNKNOWN"}, 2
+    yield "empty-tree", {}, dict.fromkeys(original, "UNKNOWN"), 2
 
 
 def assess(expected, expected_exit, report, exit_code):
@@ -48,35 +51,31 @@ def assess(expected, expected_exit, report, exit_code):
     return {
         "passed": passed, "expected": expected, "observed": actual,
         "expected_exit": expected_exit, "exit": exit_code, "coverage": report["coverage"],
+        "errors": report["errors"],
         "expected_changes": len(changes), "expected_matches": list(expected.values()).count("MATCH"),
         "expected_unknown": list(expected.values()).count("UNKNOWN"),
         "misses": sorted(changes - alerts), "false_alarms": sorted(alerts - changes),
     }
 
 
-def validate(cli):
-    entries = [{"path": p, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-               for p, data in ORIGINAL.items()]
-    raw = json.dumps({"schema": 1, "id": "validation-v1", "files": entries}).encode()
-    pin = hashlib.sha256(raw).hexdigest()
+def run_cases(cli, manifest, pin, cases, collected):
     results = []
-    with tempfile.TemporaryDirectory(prefix="bw-validation-") as tmp:
-        work = Path(tmp)
-        manifest = work / "baseline.json"
-        manifest.write_bytes(raw)
-        for name, files, expected, code in fixtures():
-            root = work / name
-            root.mkdir()
+    for name, files, expected, code in cases:
+        with tempfile.TemporaryDirectory(prefix="bw-case-", dir=manifest.parent) as tmp:
+            root = Path(tmp)
             for path, data in files.items():
                 dest = root / path
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(data)
+                if isinstance(data, Path):
+                    shutil.copyfile(data, dest)
+                else:
+                    dest.write_bytes(data)
             proc = subprocess.run([cli, "scan", "--root", root, "--manifest", manifest,
                                    "--manifest-sha256", pin, "--source", name,
-                                   "--collected-at", "2027-01-01T00:00:00Z"],
-                                  stdout=subprocess.PIPE, timeout=15)
+                                   "--collected-at", collected],
+                                  stdout=subprocess.PIPE, timeout=60)
             result = assess(expected, code, json.loads(proc.stdout), proc.returncode)
-            if manifest.read_bytes() != raw:
+            if hashlib.sha256(manifest.read_bytes()).hexdigest() != pin:
                 raise ValueError(f"{name}: baseline changed")
             results.append({"case": name, **result})
     counts = Counter()
@@ -86,7 +85,58 @@ def validate(cli):
         for key in ("misses", "false_alarms"):
             counts[key] += len(result[key])
     return {"schema": 1, "passed": all(r["passed"] for r in results),
-            "manifest_sha256": pin, "counts": dict(counts), "cases": results}
+            "manifest_sha256": pin, "collected_at": collected,
+            "counts": dict(counts), "cases": results}
+
+
+def validate(cli):
+    entries = [{"path": p, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+               for p, data in ORIGINAL.items()]
+    raw = json.dumps({"schema": 1, "id": "validation-v1", "files": entries}).encode()
+    pin = hashlib.sha256(raw).hexdigest()
+    with tempfile.TemporaryDirectory(prefix="bw-validation-") as tmp:
+        manifest = Path(tmp) / "baseline.json"
+        manifest.write_bytes(raw)
+        report = run_cases(cli, manifest, pin, fixtures(), "2027-01-01T00:00:00Z")
+    return {**report, "mode": "synthetic", "baseline_files": len(entries)}
+
+
+def validate_export(cli, snapshot, manifest, pin, collected):
+    original = {p.relative_to(snapshot).as_posix(): p for p in sorted(snapshot.rglob("*"))
+                if p.is_file() and p.name.lower().endswith(".efi")}
+    targets = [name for name, path in original.items() if path.stat().st_size]
+    if len(targets) < 2:
+        raise ValueError("Validation needs two nonempty EFI files")
+    boot, loader = targets[:2]
+    extra = "BW-VALIDATE.efi"
+    reserved = {extra.lower(), "bw-validate.txt"}
+    if any(name.split("/")[0].lower() in reserved for name in original):
+        raise ValueError("Reserved validation name already present")
+    with tempfile.TemporaryDirectory(prefix="bw-input-", dir=manifest.parent) as tmp:
+        replacement = Path(tmp) / "replacement"
+        with original[loader].open("rb") as src, replacement.open("xb") as dest:
+            dest.write(b"B" if src.read(1) == b"A" else b"A")
+            dest.truncate(original[loader].stat().st_size)
+        cases = fixtures(original, boot, loader, extra, replacement)
+        report = run_cases(cli, manifest, pin, cases, collected)
+    return {**report, "mode": "guest-export", "baseline_files": len(original)}
+
+
+def save_report(report, directory):
+    path = directory / "validation.json"
+    with path.open("x", encoding="utf-8") as output:
+        json.dump(report, output, indent=2)
+        output.write("\n")
+    for case in report["cases"]:
+        print("PASS" if case["passed"] else "FAIL", case["case"])
+    print(path)
+    counts = report["counts"]
+    print(f"{len(report['cases'])} cases | {counts['misses']} misses | "
+          f"{counts['false_alarms']} false alarms")
+    if not report["passed"]:
+        return 1
+    print("PASS: all ESP verdicts and coverage checks verified")
+    return 0
 
 
 def main():
@@ -98,17 +148,7 @@ def main():
     report = validate(cli)
     reports = LAB / "reports"
     reports.mkdir(exist_ok=True)
-    path = Path(tempfile.mkdtemp(prefix="validation-", dir=reports)) / "validation.json"
-    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    for case in report["cases"]:
-        print("PASS" if case["passed"] else "FAIL", case["case"])
-    print(path)
-    counts = report["counts"]
-    print(f"{len(report['cases'])} cases | {counts['misses']} misses | "
-          f"{counts['false_alarms']} false alarms")
-    if not report["passed"]:
-        raise SystemExit(1)
-    print("PASS: all ESP verdicts and coverage checks verified")
+    raise SystemExit(save_report(report, Path(tempfile.mkdtemp(prefix="validation-", dir=reports))))
 
 
 if __name__ == "__main__":

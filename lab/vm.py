@@ -153,8 +153,11 @@ def main():
                        help="use only Kali Rolling for this transaction")
     setup.add_argument("--with-guestfish", action="store_true")
     comparison = sub.add_parser("compare")
-    comparison.add_argument("--exercise", action="store_true",
-                            help="verify change detection on a disposable directory copy")
+    mode = comparison.add_mutually_exclusive_group()
+    mode.add_argument("--exercise", action="store_true",
+                      help="verify change detection on a disposable directory copy")
+    mode.add_argument("--validate", action="store_true",
+                      help="measure misses and false alarms on copies of the restored EFI files")
     for name in ("check", "init", "snapshot", "restore"):
         sub.add_parser(name)
     run = sub.add_parser("run")
@@ -181,7 +184,7 @@ def main():
             raise SystemExit("Lab busy. Shut down the guest before copying state.")
         if args.action == "compare":
             from compare import run_comparison
-            raise SystemExit(run_comparison(base, clone, args.exercise))
+            raise SystemExit(run_comparison(base, clone, args.exercise, args.validate))
         if args.action == "init":
             create(live)
         elif args.action == "snapshot":

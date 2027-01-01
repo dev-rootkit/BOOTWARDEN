@@ -168,7 +168,7 @@ def verify_changes(cli, work, manifest, pin, collected, out, clean):
     return 0
 
 
-def compare(base, clone, exercise=False):
+def compare(base, clone, exercise=False, validate=False):
     lab = Path(__file__).resolve().parent
     cli = lab.parent / "target/release/bootwarden"
     if not cli.is_file():
@@ -181,28 +181,38 @@ def compare(base, clone, exercise=False):
         work = Path(tmp)
         export(base, work / "reference")
         export(clone, work / "snapshot")
-        collected = datetime.now(timezone.utc).isoformat()
-        ref = sp.run([cli, "inventory", "--root", work / "reference",
-                      "--id", "lab-baseline"], stdout=sp.PIPE)
-        if ref.returncode:
-            raise ValueError(f"Inventory failed: {ref.stdout.decode()}")
-        manifest = work / "baseline.json"
-        manifest.write_bytes(ref.stdout)
-        pin = hashlib.sha256(ref.stdout).hexdigest()
-        out = Path(tempfile.mkdtemp(prefix="restore-", dir=reports))
-        (out / "baseline.json").write_bytes(ref.stdout)
-        code, report = scan(cli, work / "snapshot", manifest, ("--manifest-sha256", pin), "lab-restored",
-                            collected, out / "scan.json")
-        if exercise and code == 0:
-            return verify_changes(cli, work, manifest, pin, collected, out, report)
-        if exercise:
-            print("Exercise skipped because the initial scan did not match.")
+        return compare_exports(cli, work, reports, exercise, validate)
+
+
+def compare_exports(cli, work, reports, exercise=False, validate=False):
+    collected = datetime.now(timezone.utc).isoformat()
+    ref = sp.run([cli, "inventory", "--root", work / "reference",
+                  "--id", "lab-baseline"], stdout=sp.PIPE)
+    if ref.returncode:
+        raise ValueError(f"Inventory failed: {ref.stdout.decode()}")
+    manifest = work / "baseline.json"
+    manifest.write_bytes(ref.stdout)
+    pin = hashlib.sha256(ref.stdout).hexdigest()
+    out = Path(tempfile.mkdtemp(prefix="restore-", dir=reports))
+    (out / "baseline.json").write_bytes(ref.stdout)
+    code, report = scan(cli, work / "snapshot", manifest, ("--manifest-sha256", pin), "lab-restored",
+                        collected, out / "scan.json")
+    if code != 0:
+        if exercise or validate:
+            print("Further checks skipped because the initial scan did not match.")
         return code
+    if validate:
+        from validate import save_report, validate_export
+        result = validate_export(cli, work / "snapshot", manifest, pin, collected)
+        return save_report(result, out)
+    if exercise:
+        return verify_changes(cli, work, manifest, pin, collected, out, report)
+    return code
 
 
-def run_comparison(base, clone, exercise=False):
+def run_comparison(base, clone, exercise=False, validate=False):
     try:
-        return compare(base, clone, exercise)
-    except (ValueError, tarfile.TarError, OSError, sp.CalledProcessError) as exc:
+        return compare(base, clone, exercise, validate)
+    except (ValueError, tarfile.TarError, OSError, sp.SubprocessError) as exc:
         print(f"Comparison incomplete: {exc}")
         return 2

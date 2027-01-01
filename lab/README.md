@@ -139,3 +139,16 @@ The script constructs the reference with Python's SHA-256 implementation and com
 | Partial tree, empty tree | Keep the known change and mark unobserved files UNKNOWN |
 
 A miss means an expected difference received no change verdict. A false alarm means a change verdict appeared on a path without an expected difference. A wrong change category, duplicate path or incorrect coverage still fails the case even when both counters are zero. The counts measure file comparison on these fixtures only. They do not measure malware detection accuracy.
+
+### Validate the restored guest export
+
+With the lab guests powered off and `guestfish` installed, run the following as a regular user after creating the baseline and restored disks.
+
+```sh
+cargo build --release --locked
+python3 lab/vm.py compare --validate
+```
+
+The comparison reads both disks in read-only mode. If the restored ESP differs from the baseline or the scan is incomplete, inspect `scan.json` in the printed directory. Validation stops before adding any test changes. Use `--exercise` separately to test the approval workflow.
+
+The 11 cases use fresh temporary copies of the restored EFI files, one case at a time. The suite needs at least two nonempty EFI files. It never runs those files or modifies either export. The report at `lab/reports/restore-*/validation.json` records the baseline digest, per-path verdicts, scan errors and totals alongside `baseline.json` and `scan.json`. Check for the final PASS line as well as zero misses and false alarms.
