@@ -28,6 +28,8 @@ The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [R
 
 [BW-PRE](lab/README.md#uefi-diagnostics) reports the UEFI environment in a disposable QEMU guest.
 
+The [ESP validation suite](lab/README.md#esp-validation) checks for missed file changes and false alarms on inert fixtures.
+
 ### BW-002 / Run the lab
 
 ```sh

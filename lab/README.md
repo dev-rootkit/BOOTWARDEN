@@ -110,3 +110,32 @@ The host needs GitHub access for a temporary sparse checkout of the EDK II heade
 The launcher reads the serial console for up to 60 seconds. A complete report starts with `BW-PRE X64`, lists the firmware vendor, UEFI major and minor revision fields, firmware revision and configuration table count, and ends with `BW-PRE END`. The two UEFI fields are printed as decimal integers. The launcher stops the guest and removes the temporary build and guest files.
 
 `PASS: UEFI environment report verified` confirms that the application ran and emitted all fields. The values come from the guest system table. The launcher checks that `Configuration tables` contains a decimal count. It has no fixed target count. Firmware authenticity and Secure Boot enforcement remain unverified.
+
+## Inspect the diagnostic in Ghidra
+
+Run `python3 lab/uefi.py --keep-efi` as a regular user. After QEMU produces a complete report, the launcher prints the path to a copy of the tested image under `lab/reports/uefi-*/BootWarden.efi`. Each run uses a new directory. Without the flag the image stays temporary.
+
+1. Import that file into a local Ghidra project, open it and accept analysis.
+2. Locate the UTF-16LE text `BW-PRE X64` and follow a reference to the entry function. Look for the labels `UEFI major` and `UEFI minor`.
+3. Find the helper called with both labels. What do its loop and the constant `0x30` do? Identify the two operations that split the revision into two numbers.
+4. Compare your findings with `UefiMain` and `WriteNumber` in [BootWarden.c](../firmware/BootWarden.c). The decompiler may assign different names.
+
+## ESP validation
+
+Run these commands from the repository root. The test only needs the release scanner and Python. It creates temporary text fixtures and never boots them or opens a guest disk.
+
+```sh
+cargo build --release --locked
+python3 lab/validate.py
+```
+
+The script constructs the reference with Python's SHA-256 implementation and compares the scanner output with explicit per-path expectations. It writes a new `lab/reports/validation-*/validation.json` with expected and observed verdicts, exit codes, coverage and error counts.
+
+| Cases | Expected behavior |
+|---|---|
+| Unchanged, case-only rename, extra text file | Both EFI files match |
+| Same-size update and repeat scan | The changed file stays CHANGED on both scans |
+| Empty file, addition, removal, rename | Flag the affected paths. A rename counts as one removal and one addition |
+| Partial tree, empty tree | Keep the known change and mark unobserved files UNKNOWN |
+
+A miss means an expected difference received no change verdict. A false alarm means a change verdict appeared on a path without an expected difference. A wrong change category, duplicate path or incorrect coverage still fails the case even when both counters are zero. The counts measure file comparison on these fixtures only. They do not measure malware detection accuracy.

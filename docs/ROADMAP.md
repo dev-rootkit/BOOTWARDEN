@@ -31,4 +31,6 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 
 - **Phase 5 / BW-PCR** - The [live and offline comparison](PCR.md#compare-live-and-offline-checks-on-kali) passed on Kali. Both modes reported MATCH for PCR 4 (3 SHA-256 extensions) and PCR 7 (6 SHA-256 extensions). Neither register had missing SHA-256 digests. These counts describe the observed boot only. Synthetic tests cover mismatches, missing digests, absent registers and invalid logs.
 
-- **Phase 6 / BW-ESP** - The operator confirmed PASS on Kali for the [guest export exercise](../lab/README.md#verify-change-detection) covering update, rejection of a mismatched manifest and rollback. The new [minimum catalog generation](SCANNER.md#reject-stale-catalogs) check passed on fixtures. Its Kali run is pending. The verifier operator supplies the current minimum and the approved digest independently of the snapshot.
+- **Phase 6 / BW-ESP** - The operator confirmed PASS on Kali for the [guest export exercise](../lab/README.md#verify-change-detection) covering update, rejection of a mismatched manifest, rejection of a stale catalog and authorized rollback. The verifier operator supplies the [minimum catalog generation](SCANNER.md#reject-stale-catalogs) and approved digest independently of the snapshot.
+
+- **Phase 7 / BW-ESP** - The [benign validation suite](../lab/README.md#esp-validation) passed locally on 11 cases with 8 expected file differences, 13 matches and 3 unknowns. No misses or false alarms were observed on these fixtures. Kali confirmation is pending.

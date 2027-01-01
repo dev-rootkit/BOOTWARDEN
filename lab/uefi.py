@@ -1,3 +1,4 @@
+import argparse
 import os
 import platform
 import re
@@ -73,6 +74,10 @@ def run(work, ovmf):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Run the BootWarden UEFI diagnostic in QEMU")
+    parser.add_argument("--keep-efi", action="store_true",
+                        help="Save the tested image under lab/reports for static analysis")
+    args = parser.parse_args()
     if sys.platform != "linux" or platform.machine() != "x86_64" or os.geteuid() == 0:
         raise SystemExit("Run as a regular Linux x86-64 user.")
     tools = ("git", "clang", "lld-link", "qemu-system-x86_64")
@@ -88,6 +93,14 @@ def main():
         work = Path(tmp)
         build(work)
         print(run(work, ovmf))
+        if args.keep_efi:
+            reports = Path(__file__).resolve().parent / "reports"
+            reports.mkdir(exist_ok=True)
+            output = Path(tempfile.mkdtemp(prefix="uefi-", dir=reports)) / "BootWarden.efi"
+            image = (work / "esp/EFI/BOOT/BOOTX64.EFI").read_bytes()
+            with output.open("xb") as dest:
+                dest.write(image)
+            print(f"EFI image: {output}")
         print("PASS: UEFI environment report verified")
 
 
