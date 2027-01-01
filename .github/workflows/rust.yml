@@ -29,6 +29,10 @@ jobs:
           python3 lab/demo.py
           test -s lab/reports/demo-*/report.html
           jq -e '.counts.REVIEW == 3 and .counts.MATCH == 1' lab/reports/demo-*/audit.json
+          rc=0
+          python3 lab/triage.py lab/reports/demo-* --json > triage.json || rc=$?
+          test "$rc" = 1
+          jq -e '.priority_counts.HIGH == 1 and .rows[0].warnings == ["SBAT_BELOW_MINIMUM"]' triage.json
   uefi:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

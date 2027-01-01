@@ -6,6 +6,21 @@ Use the [guest comparison](../lab/README.md#inspect-both-exported-images) on the
 
 Run `cargo build --release --locked` followed by `python3 lab/demo.py`. Open the printed `report.html` path. The demo builds two temporary trees of inert PE fixtures with fictional metadata. Expect one addition, one removal, one unchanged file and a change to the loader's SBAT section. The report says REVIEW because those differences are intentional. The demo prints PASS when it finds exactly those differences. No fixture is executed.
 
+## Review a saved guest comparison
+
+Run `python3 lab/triage.py` from the repository root to review the most recently modified `lab/reports/restore-*` directory. Check the printed directory and collection time. Pass a specific directory to choose an earlier guest comparison or demo. Add `--json` to include all paths. The command needs only Python and previously saved results from `compare --inspect` or `demo.py`. It never opens the guest disk, runs the scanner or edits the report.
+
+The reader checks the saved scan and reference digests against the local `audit.json` before recomputing priorities. This detects mixed files but cannot authenticate a report set changed together. Use trusted local results. A missing or incomplete latest report produces an error instead of falling back to an older run.
+
+| Priority | What to check |
+|---|---|
+| HIGH | An unmet SBAT minimum, or an added or changed file with a PE warning, an executable section difference, incomplete inspection or an unsuccessful certificate check |
+| GAP | Resolve missing evidence before drawing conclusions |
+| NORMAL | Review other baseline changes and inspection flags |
+| NONE | No outstanding review item for this path |
+
+Priorities order the work. They do not measure the probability of infection. An incomplete file can also have a HIGH priority. Check the overall status and coverage errors even when the file queue is empty. Exit codes remain 0 for MATCH, 1 for REVIEW and 2 for INCOMPLETE or invalid input.
+
 ## First observation
 
 Build with `cargo build --release --locked`. From the repository root, set `PIN` to the approved digest and `COLLECTED_AT` to the acquisition timestamp. Choose a stable source label for this machine.

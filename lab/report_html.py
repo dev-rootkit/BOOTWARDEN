@@ -84,7 +84,8 @@ def table(headings, rows):
 def detail(row, record):
     state = row["status"]
     image = record.get("image")
-    notices = list(row["warnings"])
+    notices = [] if row["priority"] == "NONE" else [f'Priority · {row["priority"]}']
+    notices.extend(row["warnings"])
     if row["verification"] in ("NO_PKCS7", "NOT_VERIFIED"):
         notices.append(row["verification"])
     if row["sections"]:
@@ -96,6 +97,8 @@ def detail(row, record):
              f'<b>{text(row["path"])}{hint}</b><span>Baseline · {text(row["verdict"])}</span></summary>']
     if row["error"]:
         lines.append(f'<aside>{text(row["error"])}</aside>')
+    for reason in row["priority_reasons"]:
+        lines.append(f'<p>{text(reason)}</p>')
     pairs = [("Certificate check", row["verification"]), ("Expected SHA-256", row["expected_sha256"]),
              ("Observed SHA-256", row["observed_sha256"])]
     if row["delta"]:

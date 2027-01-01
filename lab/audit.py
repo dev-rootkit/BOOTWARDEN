@@ -78,6 +78,37 @@ def delta(previous, old, current, new):
     return "UNKNOWN"
 
 
+def prioritize(row):
+    row["priority"] = "NONE"
+    reasons = []
+    row["priority_reasons"] = reasons
+    if row["status"] in ("MATCH", "CLEARED"):
+        return
+    if "SBAT_BELOW_MINIMUM" in row["warnings"]:
+        reasons.append("A component is below the requested SBAT generation.")
+    if row["verdict"] in ("ADDED", "CHANGED"):
+        if row["status"] == "INCOMPLETE":
+            reasons.append("The file differs from the baseline and inspection is incomplete.")
+        if row["verification"] in ("NOT_VERIFIED", "NO_PKCS7"):
+            reasons.append("The file differs from the baseline and did not pass the certificate check.")
+        if any(warning != "SBAT_BELOW_MINIMUM" for warning in row["warnings"]):
+            reasons.append("The file differs from the baseline and has a PE warning.")
+        if any(section and "X" in section["permissions"]
+               for change in row["sections"] or [] for section in (change["before"], change["after"])):
+            reasons.append("An executable section differs from the comparison scan.")
+    if reasons:
+        row["priority"] = "HIGH"
+    elif row["status"] == "INCOMPLETE":
+        row["priority"] = "GAP"
+        reasons.append("Resolve the missing evidence and repeat the scan.")
+    else:
+        row["priority"] = "NORMAL"
+        if row["verdict"] != "MATCH":
+            reasons.append("Compare this file change with the approved update record.")
+        else:
+            reasons.append("Review the inspection result even though the file matches the baseline.")
+
+
 def summarize(current, previous=None, lab_reference=False):
     findings, files = index(current)
     old_files = {}
@@ -116,13 +147,17 @@ def summarize(current, previous=None, lab_reference=False):
             "error": item.get("error"), "sections": changed_sections(old.get("image"), image),
             "sbat": (image or {}).get("sbat", []),
         })
-    priority = {"INCOMPLETE": 0, "REVIEW": 1, "MATCH": 2, "CLEARED": 3}
-    rows.sort(key=lambda row: priority[row["status"]])
-    counts = {name: sum(row["status"] == name for row in rows) for name in priority}
+    for row in rows:
+        prioritize(row)
+    levels = ("HIGH", "GAP", "NORMAL", "NONE")
+    rows.sort(key=lambda row: levels.index(row["priority"]))
+    priorities = {level: sum(row["priority"] == level for row in rows) for level in levels}
+    counts = {name: sum(row["status"] == name for row in rows)
+              for name in ("INCOMPLETE", "REVIEW", "MATCH", "CLEARED")}
     state = "REVIEW" if counts["REVIEW"] else "MATCH"
     if current["coverage"] != "complete" or counts["INCOMPLETE"]:
         state = "INCOMPLETE"
-    return {"schema": 1, "status": state, "counts": counts, "rows": rows}
+    return {"schema": 1, "status": state, "counts": counts, "priority_counts": priorities, "rows": rows}
 
 
 def save_audit(out, report, previous=None, previous_pin=None, lab_reference=False):
@@ -143,6 +178,7 @@ def save_audit(out, report, previous=None, previous_pin=None, lab_reference=Fals
     with (out / "report.html").open("x", encoding="utf-8") as file:
         file.write(html)
     print("Audit", summary["status"], summary["counts"])
+    print("Review priorities", summary["priority_counts"])
     print(out / "report.html")
     print(f"Scan SHA-256 {pin}")
     return summary

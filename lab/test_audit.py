@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import audit
+import triage
 from binaries import scanner_for_tests
 from compare import compare_exports
 from pe_fixture import fixture
@@ -53,6 +54,7 @@ class AuditTests(unittest.TestCase):
         out, summary = self.compare(0, validate=True)
         self.assertEqual(summary["status"], "MATCH")
         self.assertEqual(summary["counts"]["MATCH"], 2)
+        self.assertEqual(triage.review(out)["priority_counts"]["NONE"], 2)
         self.assertTrue(all(row["delta"] == "SAME" for row in summary["rows"]))
         self.assertTrue(json.loads((out / "validation.json").read_bytes())["passed"])
         parser = Tags()
@@ -71,6 +73,8 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(summary["counts"]["REVIEW"], 3)
         self.assertFalse((out / "validation.json").exists())
         first, second, third = summary["rows"]
+        self.assertEqual([row["priority"] for row in summary["rows"]], ["HIGH", "NORMAL", "NORMAL"])
+        self.assertIn("executable section", first["priority_reasons"][0])
         self.assertEqual([row["delta"] for row in summary["rows"]],
                          ["CHANGED", "DISAPPEARED", "APPEARED"])
         self.assertEqual(second["verdict"], "MISSING")
@@ -86,6 +90,37 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(summary["status"], "INCOMPLETE")
         self.assertEqual(summary["rows"][0]["verdict"], "UNKNOWN")
         self.assertEqual(summary["rows"][0]["delta"], "UNKNOWN")
+        self.assertEqual(summary["rows"][0]["priority"], "GAP")
+
+    def test_change_with_incomplete_parsing_keeps_both_signals(self):
+        (self.snapshot / "B.efi").write_bytes(b"bad format")
+        out, _ = self.compare(2)
+        review = triage.review(out)
+        self.assertEqual(review["status"], "INCOMPLETE")
+        first = review["rows"][0]
+        self.assertEqual((first["priority"], first["verdict"]), ("HIGH", "CHANGED"))
+        self.assertIn("incomplete", first["priority_reasons"][0])
+
+    def test_rebuilds_priorities_from_old_scans_and_rejects_mixed_files(self):
+        (self.snapshot / "B.efi").write_bytes(fixture(flags=0xe0000020))
+        out, summary = self.compare(1)
+        self.assertEqual(triage.latest(self.work), out)
+        summary.pop("priority_counts")
+        for row in summary["rows"]:
+            row.pop("priority")
+            row.pop("priority_reasons")
+        (out / "audit.json").write_text(json.dumps(summary), encoding="utf-8")
+        before = {path: path.read_bytes() for path in out.iterdir()}
+        review = triage.review(out)
+        self.assertEqual(review["rows"][0]["path"], "B.efi")
+        self.assertEqual(review["rows"][0]["priority"], "HIGH")
+        self.assertEqual(before, {path: path.read_bytes() for path in out.iterdir()})
+        for name in ("scan.json", "reference.json"):
+            path = out / name
+            path.write_bytes(before[path] + b" ")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                triage.review(out)
+            path.write_bytes(before[path])
 
     def test_review_is_preserved_when_fixtures_pass(self):
         for root in (self.reference, self.snapshot):
