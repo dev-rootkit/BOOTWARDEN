@@ -1,22 +1,37 @@
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from validate import assess, validate
+from validate import BOOT, LOADER, MATCHES, ORIGINAL, assess, validate
+
+CLI = Path(__file__).resolve().parents[1] / "target/debug/bootwarden"
+if sys.platform == "win32":
+    CLI = CLI.with_suffix(".exe")
 
 
 class ValidationTests(unittest.TestCase):
     def test_scanner_on_inert_fixtures(self):
-        cli = Path(__file__).resolve().parents[1] / "target/debug/bootwarden"
-        if sys.platform == "win32":
-            cli = cli.with_suffix(".exe")
-        report = validate(cli)
+        report = validate(CLI)
         self.assertTrue(report["passed"], [r for r in report["cases"] if not r["passed"]])
         self.assertEqual(len(report["cases"]), 11)
         self.assertEqual(report["counts"], {
             "expected_changes": 8, "expected_matches": 13, "expected_unknown": 3,
             "misses": 0, "false_alarms": 0,
         })
+
+    def test_distinct_case_colliding_directories_are_ambiguous(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "EFI").mkdir()
+            if (root / "efi").exists():
+                self.skipTest("Requires a case-sensitive filesystem")
+        files = {BOOT.lower(): ORIGINAL[BOOT], LOADER: ORIGINAL[LOADER]}
+        expected = {path: "UNKNOWN" for path in MATCHES}
+        with patch("validate.fixtures", return_value=[("collision", files, expected, 2)]):
+            report = validate(CLI)
+        self.assertTrue(report["passed"], report["cases"])
 
     def test_alert_on_wrong_path_counts_both_errors(self):
         report = {"coverage": "complete", "errors": [], "findings": [

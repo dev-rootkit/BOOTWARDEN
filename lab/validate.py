@@ -19,7 +19,7 @@ DIFFERENCES = {"CHANGED", "MISSING", "ADDED"}
 def fixtures():
     changed = {**ORIGINAL, LOADER: b"version 2"}
     yield "unchanged", ORIGINAL, MATCHES, 0
-    yield "case-only", {BOOT.lower(): ORIGINAL[BOOT], LOADER: ORIGINAL[LOADER]}, MATCHES, 0
+    yield "case-only", {path.lower(): data for path, data in ORIGINAL.items()}, MATCHES, 0
     yield "non-efi", {**ORIGINAL, "EFI/demo/readme.txt": b"notes"}, MATCHES, 0
     yield "same-size-update", changed, {**MATCHES, LOADER: "CHANGED"}, 1
     yield "repeat-update", changed, {**MATCHES, LOADER: "CHANGED"}, 1
