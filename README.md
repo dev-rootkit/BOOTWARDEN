@@ -18,6 +18,8 @@
 
 ## Overview
 
+For a quick [host status report](docs/POLICY.md#combined-host-status), build with `cargo build --release --locked` and run `target/release/bootwarden status --text` as a regular Linux user.
+
 The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [Rust CLI](docs/SCANNER.md) compares offline EFI files with a pinned inventory. A changed digest can also indicate a legitimate update. Matching bytes cannot establish what ran in memory.
 
 [bootwarden review](docs/SCANNER.md#review-a-proposed-update) compares a proposed EFI inventory with the pinned baseline before approval.

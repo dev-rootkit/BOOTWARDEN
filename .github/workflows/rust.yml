@@ -84,3 +84,17 @@ jobs:
           rc=0; scan || rc=$?
           test "$rc" = 2
           jq -e '.coverage == "incomplete" and .findings == []' result.json
+      - name: Check host summary with unavailable event data
+        run: |
+          rc=0
+          target/debug/bootwarden status --profile hardened --log-stdin </dev/null > host.json || rc=$?
+          test "$rc" = 2
+          jq -e '.component == "BW-STATUS" and .status == "INCOMPLETE" and
+            (.policy.checks | length == 5) and (.policy.assessment.rules | length == 4) and
+            (.trust.summary.states | length == 5) and (.unavailable | index("pcr/4") != null) and
+            (.unavailable | index("pcr/7") != null)' host.json
+          rc=0
+          target/debug/bootwarden status --text --log-stdin </dev/null > host.txt || rc=$?
+          test "$rc" = 2
+          grep -q 'Running host | INCOMPLETE' host.txt
+          grep -q 'PCR 7 .*UNKNOWN' host.txt

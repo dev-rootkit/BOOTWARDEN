@@ -1,9 +1,31 @@
 # BW-POL / Running Linux host
 
+## Combined host status
+
+Run these commands on the Linux host being observed.
+
+```sh
+cargo build --release --locked
+target/release/bootwarden status --text
+target/release/bootwarden status --profile hardened
+```
+
+The first status command prints a short overview. The second returns JSON including the optional profile. Both combine kernel policy with a [runtime trust summary](TRUST.md) and [PCR 4 and 7 checks](PCR.md). The optional `--log-stdin` flag accepts the binary event log from this host and this boot. The command keeps guest disks and offline inventory checks separate.
+
+| Exit | Status | Meaning |
+|---|---|---|
+| 0 | OBSERVED | All requested evidence was available with no mismatches or selected profile deviations |
+| 1 | REVIEW | Complete observations with at least one PCR mismatch or profile deviation |
+| 2 | INCOMPLETE | One or more observations unavailable. Known deviations and mismatches remain in the review list |
+
+Use the JSON fields `unavailable` and `review` to distinguish missing evidence from differences. An empty store is readable. Without a selected profile, the command only reports kernel settings. OBSERVED does not establish system integrity. No host configuration or firmware variables are changed.
+
+## Individual policy checks
+
 From the repository root, build and run as a regular user.
 
 ```sh
-cargo build --release
+cargo build --release --locked
 ./target/release/bootwarden policy
 ```
 

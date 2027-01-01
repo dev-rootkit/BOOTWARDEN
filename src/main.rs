@@ -5,6 +5,7 @@ mod policy;
 mod pcr;
 mod sbat;
 mod signature;
+mod status;
 mod trust;
 
 use clap::Parser;
@@ -22,6 +23,15 @@ use walkdir::WalkDir;
 #[derive(Parser)]
 #[command(version)]
 enum Cli {
+    #[command(about = "Summarize Linux host policy, visible EFI stores and PCR 4/7 consistency")]
+    Status {
+        #[arg(long, value_enum)]
+        profile: Option<policy::Profile>,
+        #[arg(long, help = "Read the binary event log from this running boot on stdin")]
+        log_stdin: bool,
+        #[arg(long, help = "Print a concise terminal report instead of JSON")]
+        text: bool,
+    },
     #[command(about = "Inspect an offline EFI image or directory without executing it")]
     Inspect(inspect::Options),
     #[command(about = "Compare SHA-256 PCRs 4 and 7 with a live or saved firmware event log")]
@@ -245,6 +255,7 @@ fn compare(expected: &Index, observed: &Index, evidence: Evidence) -> (u8, Vec<V
 
 fn run(cli: Cli) -> Result<(u8, Value), String> {
     match cli {
+        Cli::Status { profile, log_stdin, .. } => Ok(status::report(profile, log_stdin)),
         Cli::Inspect(options) => inspect::report(options),
         Cli::Pcr { log_stdin, offline } => Ok(pcr::report(log_stdin, offline.as_deref())),
         Cli::Trust { details, summary } => Ok(trust::report(details, summary)),
@@ -299,8 +310,14 @@ fn run(cli: Cli) -> Result<(u8, Value), String> {
 }
 
 fn main() -> ExitCode {
-    let (code, report) = run(Cli::parse()).unwrap_or_else(|e|
+    let cli = Cli::parse();
+    let text = matches!(cli, Cli::Status { text: true, .. });
+    let (code, report) = run(cli).unwrap_or_else(|e|
         (2, json!({"schema":1,"coverage":"incomplete","errors":[e],"findings":[]})));
-    println!("{}", serde_json::to_string_pretty(&report).unwrap());
+    if text {
+        print!("{}", status::render(&report));
+    } else {
+        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+    }
     ExitCode::from(code)
 }
