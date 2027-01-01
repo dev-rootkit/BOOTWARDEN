@@ -26,6 +26,8 @@ The [threat model](docs/THREAT_MODEL.md) defines the first Linux scanner. The [R
 
 The [offline audit](docs/AUDIT.md) produces a standalone HTML report, compares section changes with a pinned prior scan and shows [SBAT generation checks](docs/INSPECT.md#sbat-component-generations).
 
+Run `python3 lab/demo.py` after building the release CLI to see a synthetic report without a VM. Use [foreground observation](docs/AUDIT.md#observe-a-snapshot-directory) to keep a local history across scans.
+
 [bootwarden trust](docs/TRUST.md) inventories visible EFI signature lists and optional certificate fingerprints.
 
 [bootwarden pcr](docs/PCR.md) compares SHA-256 PCRs 4 and 7 with the firmware event log, using live readings or an [offline capture](docs/PCR.md#offline-replay).

@@ -2,6 +2,10 @@
 
 Use the [guest comparison](../lab/README.md#inspect-both-exported-images) on the lab VM or supply a stable, read-only snapshot with an independently approved [manifest and digest](SCANNER.md). Use a regular account. Reports contain filenames, timestamps and file hashes. Keep them private and outside the input tree.
 
+## Try the report without a guest
+
+Run `cargo build --release --locked` followed by `python3 lab/demo.py`. Open the printed `report.html` path. The demo builds two temporary trees of inert PE fixtures with fictional metadata. Expect one addition, one removal, one unchanged file and a change to the loader's SBAT section. The report says REVIEW because those differences are intentional. The demo prints PASS when it finds exactly those differences. No fixture is executed.
+
 ## First observation
 
 Build with `cargo build --release --locked`. From the repository root, set `PIN` to the approved digest and `COLLECTED_AT` to the acquisition timestamp. Choose a stable source label for this machine.
@@ -12,6 +16,8 @@ python3 lab/audit.py --root ./snapshot --manifest ./approved.json \
 ```
 
 The optional `--cert` and `--sbat-min` switches have the same scope as [inspect](INSPECT.md). Each run creates a private directory under `lab/reports`, or under the parent provided by `--reports`. Save the printed scan SHA-256 separately for the next comparison.
+
+To select a version from a [pinned approval catalog](SCANNER.md#reject-stale-catalogs), replace `--manifest-sha256 "$PIN"` with `--approvals approvals.json --approvals-sha256 "$CATALOG_PIN" --baseline-id "$ID"`. For schema 2 also supply `--min-catalog-generation "$MIN_GENERATION"`. The same options work in watch mode. Start a new history when changing the approval or inspection policy.
 
 | Output | Purpose |
 |---|---|
@@ -39,3 +45,18 @@ The baseline still decides file verdicts. For example, an unapproved file can be
 | CLEARED | A prior extra path is absent from both the approved list and the current complete inventory |
 
 Missing paths under incomplete file coverage remain unknown. Exit 0 means the current checks passed, 1 means review and 2 means incomplete or invalid input. A failed manifest or prior scan check may prevent generation of the HTML report. Reports do not change the baseline or remediate files.
+
+## Observe a snapshot directory
+
+Use a trusted offline directory that stays stable during each scan. To observe successive snapshots, replace the copy only between scans. Keep the executable, manifest, approvals, certificate and report directory outside the tree. Never point the observer at a live writable ESP. Use an unprivileged account.
+
+```sh
+python3 lab/audit.py --root ./snapshot --manifest ./approved.json \
+  --manifest-sha256 "$PIN" --source lab-a --watch 60 --runs 5
+```
+
+The first observation runs immediately. The next one starts after a wait of 60 seconds following completion. The minimum interval is five seconds. The observation time in UTC replaces the manual acquisition label. Omit `--runs` to continue until Ctrl+C. The command does not install a service, change startup settings or send data anywhere.
+
+Each session uses a fresh `watch-*` directory. Open `index.html` and refresh to see the last 100 retained reports. The first observation and changes get their own report folders. Equal results, excluding collection and scan timestamps, reuse the previous folder. Each line in `events.jsonl` records an observation and points to the retained report. A return to a passing state after a nonzero result produces RECOVERED. An invalid approval stops the session. A bounded session returns the highest exit code seen, even after recovery.
+
+Polling can miss changes between observations. A stopped process provides no monitoring. The log stays on the local host and is not tamper-proof. Set a run count or track available disk space because retained files are never deleted automatically.

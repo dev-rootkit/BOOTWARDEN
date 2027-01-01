@@ -16,6 +16,7 @@ Linux x86-64 first. [Phase 1 design](THREAT_MODEL.md) is documented. Phase 2 res
 | 9 · [PE inspection](INSPECT.md) | | Inspect offline EFI files, section permissions and entry points with bounded reads. |
 | 10 · [Signature checks](INSPECT.md#check-a-public-certificate-on-linux) | | Check a disposable diagnostic against matching and unrelated certificates. |
 | 11 · [Offline audit](AUDIT.md) | | Review structural flags, SBAT generations and changes between pinned observations. |
+| 12 · [Observation](AUDIT.md#observe-a-snapshot-directory) | | Track repeated offline scans and recovery events in a local session. |
 
 ## Lab notes
 

@@ -24,6 +24,11 @@ jobs:
           test "$(jq -r '.cargo_lock_sha256' "$report")" = "$(sha256sum Cargo.lock | cut -d' ' -f1)"
           test "$(jq -r '.validation_sha256' "$report")" = "$(sha256sum "$(dirname "$report")/validation.json" | cut -d' ' -f1)"
           jq -e '.python_tests_passed > 0 and (.skipped | length == 0)' "$report"
+      - name: Check synthetic HTML audit
+        run: |
+          python3 lab/demo.py
+          test -s lab/reports/demo-*/report.html
+          jq -e '.counts.REVIEW == 3 and .counts.MATCH == 1' lab/reports/demo-*/audit.json
   uefi:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

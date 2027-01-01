@@ -43,16 +43,22 @@ def export(vm, root):
         raise ValueError("Partition 1 lacks an EFI directory. Check lab layout.")
 
 
-def scan(cli, root, manifest, verification, source, collected, output):
+def run_scan(cli, root, manifest, verification, source, collected):
     result = sp.run([cli, "scan", "--root", root, "--manifest", manifest,
                      *verification, "--source", source,
                      "--collected-at", collected], stdout=sp.PIPE)
-    report = json.loads(result.stdout)
-    output.write_bytes(result.stdout)
+    if result.returncode not in (0, 1, 2):
+        raise ValueError(f"Scanner exited with {result.returncode}")
+    return result.returncode, json.loads(result.stdout), result.stdout
+
+
+def scan(cli, root, manifest, verification, source, collected, output):
+    code, report, raw = run_scan(cli, root, manifest, verification, source, collected)
+    output.write_bytes(raw)
     counts = Counter(f["verdict"] for f in report["findings"])
     print(source, "|", report["coverage"], "|", dict(counts))
     print(output)
-    return result.returncode, report
+    return code, report
 
 
 def check_findings(report, expected, coverage, errors, name):

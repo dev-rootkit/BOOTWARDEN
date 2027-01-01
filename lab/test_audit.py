@@ -13,7 +13,7 @@ from unittest.mock import patch
 import audit
 from binaries import scanner_for_tests
 from compare import compare_exports
-from test_inspect import fixture
+from pe_fixture import fixture
 
 
 CLI = scanner_for_tests()
